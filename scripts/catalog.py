@@ -4,6 +4,7 @@ Metadata is optional: bounded work, cached successes and deferred retries.
 No bulk search, no repeated retrieval of resolved items.
 """
 import json
+import os
 from pathlib import Path
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -16,7 +17,7 @@ from collect import authenticate, ROOT
 OUTPUT = Path("output")
 SNAPSHOT = OUTPUT / "snapshot.json"
 CACHE = Path("cache/catalog.json")
-MAX_DETAIL = 48
+MAX_DETAIL = max(1, min(240, int(os.environ.get('CATALOG_BATCH', '48'))))
 WORKERS = 3
 BUDGET_SECONDS = 180
 REQUEST_TIMEOUT = 8
