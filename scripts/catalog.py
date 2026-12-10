@@ -88,6 +88,17 @@ def main():
     known,retry = read_cache()
     for k,v in snap["items"].items():
         if v.get("name"): known.setdefault(int(k),{**v,"source":"blizzard-forever"})
+    # Reuse exact official item IDs and categories already resolved by vendor collection.
+    # Vendor records have no subclass/quality, so do not mark them as full catalogue hits.
+    vendor_meta={}
+    vendor_path=Path("site/data/vendor-prices.json")
+    if vendor_path.exists():
+        try:
+            vendor_data=json.loads(vendor_path.read_text(encoding="utf-8"))
+            if vendor_data.get("namespace")=="static-forever-kr":
+                vendor_meta={int(k):v for k,v in vendor_data.get("items",{}).items() if k.isdigit() and isinstance(v,dict) and v.get("name")}
+        except (ValueError,OSError,TypeError):
+            print("Vendor metadata unavailable; continuing.",flush=True)
     now=time.time()
     retry={i:t for i,t in retry.items() if t>now and i not in known}
     # Prioritize high-value equipment, observed farming loot and commonly listed goods.
@@ -147,7 +158,15 @@ def main():
                     print(f"Catalogue progress: {attempted} attempted, {len(known)-before} added, {len(known)} cached",flush=True)
                 if errors["http_429"] or errors["http_401"] or errors["http_403"]: break
                 time.sleep(.25)
-    snap["items"]={str(i):known[i] for i in ids if i in known}
+    snap["items"]={}
+    for i in ids:
+        m=known.get(i)
+        v=vendor_meta.get(i)
+        if m:
+            snap["items"][str(i)]=m
+        elif v:
+            snap["items"][str(i)]={"name":v["name"],"class_id":v.get("class_id"),"source":"blizzard-forever-vendor"}
+    print("Vendor metadata fallback:",sum(v.get("source")=="blizzard-forever-vendor" for v in snap["items"].values()),flush=True)
     SNAPSHOT.write_text(json.dumps(snap,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     report={"distinct_ids":len(ids),"known_names":len(snap["items"]),"known_categories":sum(m.get("class_id") is not None for m in snap["items"].values()),"unresolved":len(ids)-len(snap["items"]),"attempted":attempted,"added":len(known)-before,"deferred":sum(i in retry for i in ids),"detail_errors":dict(errors),"mode":"incremental","complete":ids.issubset(known)}
     (OUTPUT/"catalog-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
