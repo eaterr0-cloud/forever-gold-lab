@@ -68,7 +68,18 @@ def main():
         if isinstance(spots,dict) and spots:
             cell=int(max(spots,key=spots.get))
             if 0<=cell<2500:xy=[round((cell//50+.5)*2,1),round((cell%50+.5)*2,1)]
-        mobs.append({"id":int(k),"name":m.get("name"),"minLevel":m.get("minLevel"),"maxLevel":m.get("maxLevel"),"map":mapid,"xy":xy,"solo":solo,"duo":duo,"skin":skins})
+        # Keep the upstream's bounded, weighted observation cells on every map.
+        # These are observed locations, not simultaneous spawn counts.
+        map_spots={}
+        for mid,cells in (m.get("spots") or {}).items():
+            if not str(mid).isdigit() or not isinstance(cells,dict):continue
+            valid=[]
+            for cell,n in cells.items():
+                if not str(cell).isdigit() or not isinstance(n,(int,float)) or n<=0:continue
+                c=int(cell)
+                if 0<=c<2500:valid.append([round((c//50+.5)*2,1),round((c%50+.5)*2,1),round(n,3)])
+            if valid:map_spots[str(mid)]=sorted(valid,key=lambda a:-a[2])[:40]
+        mobs.append({"id":int(k),"name":m.get("name"),"minLevel":m.get("minLevel"),"maxLevel":m.get("maxLevel"),"map":mapid,"xy":xy,"spots":map_spots,"solo":solo,"duo":duo,"skin":skins})
     if len(mobs)<100:raise ValueError("Unexpectedly small observation dataset")
     out={"source":"Forever Drop Tables contributors","source_url":"https://github.com/valcheffnet/DropTables","license":"CC BY-SA 4.0","license_url":"https://creativecommons.org/licenses/by-sa/4.0/","built":d.get("built"),"fetched_at":datetime.now(timezone.utc).isoformat(),"min_opened":MIN,"mobs":mobs}
     OUT.parent.mkdir(parents=True,exist_ok=True)
