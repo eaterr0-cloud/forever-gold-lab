@@ -16,7 +16,14 @@ window.renderFarm=function(container,market,el){
   const order=el("select");order.append(new Option("마리당 기대 수익","value"),new Option("체력 1,000당 기대 수익","hpvalue"),new Option("낮은 체력순","lowhp"),new Option("고가 재료 종류","count"),new Option("실측 표본","sample"));const ol=el("label","정렬");ol.append(order);form.append(ol);
   const info=el("p","데이터 연결 중"),result=el("div",undefined,"table-wrap");
   const credits=el("p","");const a=el("a","Forever Drop Tables contributors");a.href="https://github.com/valcheffnet/DropTables";a.target="_blank";a.rel="noopener noreferrer";const l=el("a","CC BY-SA 4.0 · 전체 출처 및 라이선스");l.href="licenses/drop-data.txt";l.target="_blank";credits.append("드랍 데이터: ",a," · ",l,". 표본은 원본의 보정된 집계이며 던전 드랍률은 과대 추정될 수 있습니다.");const eg=el("a","Efficient Games (EG Link), CC BY 4.0");eg.href="https://github.com/JIVESCORP/eg-link-output-wowf";eg.target="_blank";eg.rel="noopener noreferrer";credits.append(el("br"),"한국어 명칭: 블리자드 API 및 ",eg,"의 한국어 게임 서버 캐시 및 전투 기록에서 NPC ID별 명칭·등급·체력 범위를 추출. 체력당 수익은 처치 속도, 방어력, 이동 및 재생성을 반영하지 않습니다. 게임 콘텐츠의 권리는 Blizzard에 있습니다.");
-  panel.append(form,info,result,credits);container.replaceChildren(panel);
+  const presets=el("div",undefined,"farm-presets");
+  const presetLabel=el("span","빠른 검색","sub");
+  const duoPreset=el("button","듀오 · 저체력");
+  const rarePreset=el("button","고가 재료 중복");
+  const resetPreset=el("button","조건 초기화");
+  const coverage=el("p","드랍·체력 데이터 확인 중","sub");
+  presets.append(presetLabel,duoPreset,rarePreset,resetPreset);
+  panel.append(presets,form,coverage,info,result,credits);container.replaceChildren(panel);
   if(!market){info.textContent="경매장 데이터를 먼저 불러와 주세요.";return}
   const priceMap=new Map(market.rows.map(r=>[r.id,r]));
   const fmtGold=n=>(n/10000).toFixed(2)+" G";
@@ -27,6 +34,12 @@ window.renderFarm=function(container,market,el){
   const koName=m=>npcNames[String(m.id)]||null;
   function draw(){
     if(!data)return;
+    const total=data.mobs.length;
+    const hpCount=data.mobs.filter(m=>observedHP(m)).length;
+    const rankCount=data.mobs.filter(m=>npcStats[String(m.id)]?.rank).length;
+    const namedCount=data.mobs.filter(m=>koName(m)).length;
+    coverage.textContent="전체 "+number.format(total)+"종 · 한국어 명칭 "+number.format(namedCount)+"종 · 등급 "+number.format(rankCount)+"종 · 레벨 일치 체력 관측 "+number.format(hpCount)+"종"+(controls.maxHP.value!==""||["hpvalue","lowhp"].includes(order.value)?" · 체력 미관측 몬스터는 검색에서 제외됩니다.":"");
+
     const maxStock=controls.maxStock.value===""?Infinity:Math.max(0,Number(controls.maxStock.value)),min=Number(controls.minPrice.value)*10000,minSample=Math.max(20,Number(controls.sample.value)||20),k=Math.max(0,Number(controls.kills.value)||0),q=controls.q.value.toLowerCase().trim(),g=group.value,bucketKey=g==="estimate"?"solo":g;
     let rows=[];
     for(const m of data.mobs){
@@ -56,6 +69,16 @@ window.renderFarm=function(container,market,el){
     if(!rows.length)result.append(el("p","조건에 맞는 관측 데이터가 없습니다.","empty"));
     const pag=el("div",undefined,"pager"),prev=el("button","이전"),next=el("button","다음");prev.disabled=page<=1;next.disabled=page>=pages;prev.onclick=()=>{page--;draw()};next.onclick=()=>{page++;draw()};pag.append(prev,el("span",page+" / "+pages),next);result.append(pag);
   }
+  const defaults={q:"",level:0,maxLevel:62,sample:30,kills:60,minPrice:1,maxStock:"",maxHP:""};
+  function applyPreset(values,options){
+    for(const [key,value] of Object.entries({...defaults,...values}))controls[key].value=value;
+    zone.value="all";rank.value=options.rank||"all";group.value=options.group||"solo";order.value=options.order||"value";
+    rare.checked=Boolean(options.rare);skin.checked=Boolean(options.skin);
+    page=1;draw();
+  }
+  duoPreset.onclick=()=>applyPreset({level:35,maxLevel:60,maxHP:4000},{rank:"normal",group:"estimate",order:"hpvalue"});
+  rarePreset.onclick=()=>applyPreset({minPrice:1,maxStock:100},{rare:true,order:"count"});
+  resetPreset.onclick=()=>applyPreset({},{});
   for(const c of Object.values(controls).concat([group,skin,rare,order,zone,rank]))c.addEventListener("input",()=>{page=1;draw()});
   fetch("data/npc-stats.json?refresh="+Math.floor(Date.now()/60000),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.stats){npcStats=d.stats;draw()}}).catch(()=>{});
   fetch("data/npc-names-ko.json?refresh="+Math.floor(Date.now()/60000),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.locale==="ko_KR"){npcNames=d.names||{};npcSources=d.sources||{};draw()}}).catch(()=>{});
