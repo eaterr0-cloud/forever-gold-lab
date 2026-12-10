@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const state={server:"pvp",faction:"horde",tab:"market",page:1,market:null,other:null,seq:0};
 const names={alliance:"얼라이언스",horde:"호드",neutral:"고블린"};
 const categories={0:"소비용품",1:"가방",2:"무기",3:"보석",4:"방어구",5:"시약",6:"투사체",7:"거래용 재료",8:"아이템 강화",9:"도안",11:"화살통",12:"퀘스트",13:"열쇠",15:"기타"};
-const tabs={market:["전체 경매장","공식 API 등록 매물의 개당 최저 즉시구매가입니다."],rare:["희소 재료 탐색","최저가 1골드 이상, 총 등록 수량 100개 이하인 거래용 재료. 판매 속도가 확인된 것은 아닙니다."],rise:["가격 변동","24시간 전후 실제 수집 기록이 확보된 아이템을 비교합니다."],compare:["진영별 가격 비교","같은 서버의 세 경매장 개당 최저가 비교입니다. 수수료 및 이동 비용은 포함하지 않습니다."],farm:["골드 파밍","포에버 실측 드랍 표본과 현재 경매장 가격을 결합해 거래용 재료의 기대 수익을 계산합니다."]};
+const tabs={market:["전체 경매장","공식 API 등록 매물의 개당 최저 즉시구매가입니다."],rare:["희소 재료 탐색","최저가 1골드 이상, 총 등록 수량 100개 이하인 거래용 재료. 판매 속도가 확인된 것은 아닙니다."],rise:["가격 변동","24시간 전후 실제 수집 기록이 확보된 아이템을 비교합니다."],compare:["진영별 가격 비교","같은 서버의 세 경매장 개당 최저가 비교입니다. 수수료 및 이동 비용은 포함하지 않습니다."],recommend:["오늘의 앵벌 추천","선택한 경매장의 최신 시세와 실측 드랍·상점 데이터를 합쳐 추천합니다. 기본 조건은 45~60레벨 일반 필드 몬스터, 2인 균등 분배입니다."],farm:["골드 파밍","포에버 실측 드랍 표본과 현재 경매장 가격을 결합해 거래용 재료의 기대 수익을 계산합니다."]};
 const pageSize=10;
 const nf=new Intl.NumberFormat("ko-KR");
 const dateFmt=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -57,8 +57,8 @@ function itemCell(r){const td=el("td",undefined,"item");const a=el("a",name(r));
 function changeCell(v){const td=el("td");td.append(pct(v));return td;}
 function render(){
   $("sectionTitle").textContent=tabs[state.tab][0];$("sectionDesc").textContent=tabs[state.tab][1];
-  $("marketControls").hidden=state.tab==="farm";$("knownOnly").parentElement.parentElement.hidden=state.tab==="farm";$("pager").hidden=true;
-  if(state.tab==="farm"){window.renderFarm($("results"),state.market,el);return;}
+  const isFarm=state.tab==="farm"||state.tab==="recommend";$("marketControls").hidden=isFarm;$("knownOnly").parentElement.parentElement.hidden=isFarm;$("pager").hidden=true;
+  if(isFarm){window.renderFarm($("results"),state.market,el,state.tab==="recommend");return;}
   if(!state.market)return;
   $("catalogHint").textContent="이름 확인 "+fmt(state.market.named_items)+" / "+fmt(state.market.items)+"종 · 미확인 아이템은 ID로 표시됩니다.";
   if(state.tab==="compare"&&!state.other){showMessage("진영별 가격을 불러오는 중입니다.");return;}
