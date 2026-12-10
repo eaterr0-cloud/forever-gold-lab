@@ -1,0 +1,72 @@
+name: Forever Gold Lab hourly refresh
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/publish_data.py'
+      - '.github/workflows/refresh.yml'
+permissions:
+  contents: write
+concurrency:
+  group: forever-public-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore initial catalogue from successful test
+        uses: actions/cache/restore@v4
+        with:
+          path: cache/catalog.json
+          key: forever-kr-catalog-v1-${{ github.run_id }}
+          restore-keys: |
+            forever-kr-catalog-v1-
+      - name: Validate source and restore persistent catalogue
+        run: |
+          python -m compileall -q scripts
+          node --check site/app.js
+          mkdir -p cache
+          if [ -f state/catalog.json ]; then cp state/catalog.json cache/catalog.json; fi
+      - name: Collect six markets
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: python scripts/collect.py
+      - name: Enrich names in bounded batches
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+          CATALOG_BATCH: '240'
+        run: python scripts/catalog.py
+      - name: Prepare public aggregate data and history
+        run: |
+          python scripts/publish_data.py
+          mkdir -p state
+          cp cache/catalog.json state/catalog.json
+      - name: Commit generated data only
+        run: |
+          git config user.name "forever-gold-lab[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data state
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Refresh official market aggregates"
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - name: Save diagnostic summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: refresh-report
+          path: |
+            output/summary.json
+            output/catalog-report.json
+          if-no-files-found: ignore
+          retention-days: 3
