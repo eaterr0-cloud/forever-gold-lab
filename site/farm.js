@@ -6,13 +6,13 @@ window.renderFarm=function(container,market,el){
   const zones={1411:"듀로타",1412:"멀고어",1413:"불모의 땅",1416:"알터랙 산맥",1417:"아라시 고원",1418:"황야의 땅",1419:"저주받은 땅",1420:"티리스팔 숲",1421:"은빛소나무 숲",1422:"서부 역병지대",1423:"동부 역병지대",1424:"힐스브래드 구릉지",1425:"동부 내륙지",1426:"던 모로",1427:"이글거리는 협곡",1428:"불타는 평원",1429:"엘윈 숲",1431:"그늘숲",1432:"모단 호수",1433:"붉은마루 산맥",1434:"가시덤불 골짜기",1435:"슬픔의 늪",1436:"서부 몰락지대",1437:"저습지",1438:"텔드랏실",1439:"어둠해안",1440:"잿빛 골짜기",1441:"버섯구름 봉우리",1442:"돌발톱 산맥",1443:"잊혀진 땅",1444:"페랄라스",1445:"먼지진흙 습지대",1446:"타나리스",1447:"아즈샤라",1448:"악령의 숲",1449:"운고로 분화구",1450:"달의 숲",1451:"실리더스",1452:"여명의 설원",2482:"하이잘 산"};
   const zoneName=id=>zones[id]||(id?"지도 ID "+id:"위치 미확인");
   function input(key,label,type,value){const l=el("label",label);const e=el("input");e.type=type;e.value=value;if(type==="number"){e.min="0";e.step="any"}l.append(e);form.append(l);controls[key]=e;return e;}
-  input("q","몬스터·재료 검색","search","");input("level","최소 레벨","number",0);input("maxLevel","최대 레벨","number",62);input("sample","최소 표본","number",30);input("kills","시간당 처치 수 (가정)","number",60);input("minPrice","고가 재료 기준(G)","number",1);input("maxStock","고가 재료 최대 물량 (빈칸=전체)","number","");
+  input("q","몬스터·재료 검색","search","");input("level","최소 레벨","number",0);input("maxLevel","최대 레벨","number",62);input("sample","최소 표본","number",30);input("kills","시간당 처치 수 (가정)","number",60);input("minPrice","고가 재료 기준(G)","number",1);input("maxStock","재료별 최대 등록 수량 (빈칸=전체)","number","");
   input("maxHP","최대 체력 (빈칸=전체)","number","");
   const rank=el("select");rank.append(new Option("전체","all"),new Option("일반 몬스터만","normal"),new Option("정예·희귀정예","elite"),new Option("희귀","rare"),new Option("등급 미확인","unknown"));const rkl=el("label","몬스터 등급");rkl.append(rank);form.append(rkl);
   const zone=el("select");zone.append(new Option("전체 지역","all"));const zl=el("label","사냥 지역");zl.append(zone);form.append(zl);
   const group=el("select");group.append(new Option("솔플 실측","solo"),new Option("2인 추정 (솔플 드랍 균등 분배)","estimate"),new Option("2인 개인 전리품 관측","duo"));const groupLabel=el("label","사냥 방식");groupLabel.append(group);form.append(groupLabel);
   const skin=el("input");skin.type="checkbox";skin.style.width="auto";const sl=el("label","무두질 포함 ");sl.append(skin);form.append(sl);
-  const rare=el("input");rare.type="checkbox";rare.style.width="auto";const rl=el("label","고가 재료 2종 이상 ");rl.append(rare);form.append(rl);
+  const rare=el("input");rare.type="checkbox";rare.style.width="auto";const rl=el("label","가격·물량 조건 충족 재료 2종 이상 ");rl.append(rare);form.append(rl);
   const order=el("select");order.append(new Option("마리당 기대 수익","value"),new Option("체력 1,000당 기대 수익","hpvalue"),new Option("낮은 체력순","lowhp"),new Option("고가 재료 종류","count"),new Option("실측 표본","sample"));const ol=el("label","정렬");ol.append(order);form.append(ol);
   const info=el("p","데이터 연결 중"),result=el("div",undefined,"table-wrap");
   const credits=el("p","");const a=el("a","Forever Drop Tables contributors");a.href="https://github.com/valcheffnet/DropTables";a.target="_blank";a.rel="noopener noreferrer";const l=el("a","CC BY-SA 4.0 · 전체 출처 및 라이선스");l.href="licenses/drop-data.txt";l.target="_blank";credits.append("드랍 데이터: ",a," · ",l,". 표본은 원본의 보정된 집계이며 던전 드랍률은 과대 추정될 수 있습니다.");const eg=el("a","Efficient Games (EG Link), CC BY 4.0");eg.href="https://github.com/JIVESCORP/eg-link-output-wowf";eg.target="_blank";eg.rel="noopener noreferrer";credits.append(el("br"),"한국어 명칭: 블리자드 API 및 ",eg,"의 한국어 게임 서버 캐시 및 전투 기록에서 NPC ID별 명칭·등급·체력 범위를 추출. 체력당 수익은 처치 속도, 방어력, 이동 및 재생성을 반영하지 않습니다. 게임 콘텐츠의 권리는 Blizzard에 있습니다.");
@@ -42,6 +42,7 @@ window.renderFarm=function(container,market,el){
 
     const maxStock=controls.maxStock.value===""?Infinity:Math.max(0,Number(controls.maxStock.value)),min=Number(controls.minPrice.value)*10000,minSample=Math.max(20,Number(controls.sample.value)||20),k=Math.max(0,Number(controls.kills.value)||0),q=controls.q.value.toLowerCase().trim(),g=group.value,bucketKey=g==="estimate"?"solo":g;
     let rows=[];
+    const alternatives={one:0,uncapped:0,stock500:0};
     for(const m of data.mobs){
       const hp=observedHP(m),rnk=npcStats[String(m.id)]?.rank||"unknown";
       if(controls.maxHP.value!==""&&(!hp||hp.max>Number(controls.maxHP.value)))continue;
@@ -54,8 +55,14 @@ window.renderFarm=function(container,market,el){
       const parts=[];let value=0,skinValue=0;const high=new Set();
       function add(bucket,kind){for(const [id,ch,qty,drops] of bucket.items){const p=priceMap.get(id);if(!p||p.price==null||p.class_id!==7)continue;const ev=p.price*qty;value+=ev;if(kind==="무두질")skinValue+=ev;if(p.price>=min&&p.qty<=maxStock)high.add(id);parts.push({id,name:p.name||"아이템 #"+id,ch,qty,drops,price:p.price,ev,kind,stock:p.qty});}}
       add(b,"전리품");if(skin.checked&&m.skin&&m.skin.opened>=minSample)add(m.skin,"무두질");
-      if(!parts.length||value<=0||rare.checked&&high.size<2||maxStock!==Infinity&&high.size===0)continue;
+      if(!parts.length||value<=0)continue;
       if(q&&!((koName(m)||"").toLowerCase().includes(q)||(m.name||"").toLowerCase().includes(q)||String(m.id).includes(q)||zoneName(m.map).includes(q)||parts.some(p=>p.name.toLowerCase().includes(q)||String(p.id).includes(q))))continue;
+      const countAt=cap=>new Set(parts.filter(p=>p.price>=min&&p.stock<=cap).map(p=>p.id)).size;
+      const required=rare.checked?2:1;
+      if(high.size>=1)alternatives.one++;
+      if(countAt(Infinity)>=required)alternatives.uncapped++;
+      if(countAt(500)>=required)alternatives.stock500++;
+      if((rare.checked&&high.size<2)||(maxStock!==Infinity&&high.size===0))continue;
       parts.sort((a,b)=>b.ev-a.ev);rows.push({m,b,parts,value,hp,rnk,count:high.size,personal:g==="estimate"?value/2:g==="duo"?value-skinValue/2:value});
     }
     rows.sort((a,b)=>order.value==="hpvalue"?b.personal/b.hp.max-a.personal/a.hp.max:order.value==="lowhp"?a.hp.max-b.hp.max:order.value==="count"?b.count-a.count||b.value-a.value:order.value==="sample"?b.b.opened-a.b.opened:b.value-a.value);
@@ -66,7 +73,23 @@ window.renderFarm=function(container,market,el){
       const tr=el("tr"),first=el("td",undefined,"item");const korean=koName(r.m);const link=el("a",korean||r.m.name||"NPC #"+r.m.id);link.href="https://www.wowhead.com/forever/npc="+r.m.id;link.target="_blank";link.rel="noopener noreferrer";link.style.color="inherit";first.append(link);if(korean&&r.m.name&&korean!==r.m.name)first.append(el("span",r.m.name,"sub"));if(korean){link.title=npcSources[String(r.m.id)]?.type==="eg-link-koKR"?"한국어 게임 서버 캐시 관측 (EG Link)":"블리자드 공식 API";}if(!korean)first.append(el("span","공식 한국어 명칭 미확보","sub"));first.append(el("span","NPC #"+r.m.id+" · "+zoneName(r.m.map)+(r.m.xy?" · "+r.m.xy.join(", "):""),"sub"));const levelCell=el("td",r.m.minLevel==null?"—":r.m.minLevel+"–"+(r.m.maxLevel??r.m.minLevel));levelCell.append(el("span",rankNames[r.rnk]||"등급 미확인","sub"));const hpCell=el("td",r.hp?number.format(r.hp.min)+(r.hp.max!==r.hp.min?"–"+number.format(r.hp.max):""):"—");if(r.hp)hpCell.title=r.hp.levels;tr.append(first,levelCell,hpCell,el("td",String(r.b.opened)),el("td",String(r.count)),el("td",fmtGold(r.value),"gold"),el("td",r.hp?fmtGold(r.personal*1000/r.hp.max):"—","gold"),el("td",fmtGold(r.personal*k),"gold"));
       const drops=el("td",undefined,"item");const details=el("details"),summary=el("summary",r.parts.slice(0,2).map(p=>p.name).join(" · "));details.append(summary);for(const p of r.parts){details.append(el("div",p.name+" · "+(p.ch*100).toFixed(1)+"% · "+fmtGold(p.price)+" · "+p.stock+"개 · 평균 "+p.qty.toFixed(3)+"개/회 · "+p.kind,"sub"));}drops.append(details);tr.append(drops);body.append(tr);
     }t.append(body);result.replaceChildren(t);
-    if(!rows.length)result.append(el("p","조건에 맞는 관측 데이터가 없습니다.","empty"));
+    if(!rows.length){
+      const empty=el("div",undefined,"empty");
+      empty.append(el("p","현재 검색 조건을 동시에 만족하는 몬스터가 없습니다."),el("p","가격·물량 조건은 각각의 재료에 적용됩니다. 미분류 아이템은 재료로 집계하지 않습니다.","sub"));
+      const actions=el("div",undefined,"farm-presets");
+      actions.style.justifyContent="center";
+      function alternative(label,n,change){
+        if(!n)return;
+        const b=el("button",label+" · "+number.format(n)+"종");
+        b.onclick=()=>{change();page=1;draw();};
+        actions.append(b);
+      }
+      if(rare.checked)alternative("재료 2종 조건 해제",alternatives.one,()=>{rare.checked=false;});
+      if(maxStock<500)alternative("최대 물량 500개",alternatives.stock500,()=>{controls.maxStock.value=500;});
+      if(maxStock!==Infinity)alternative("물량 제한 해제",alternatives.uncapped,()=>{controls.maxStock.value="";});
+      if(actions.children.length)empty.append(actions);
+      result.append(empty);
+    }
     const pag=el("div",undefined,"pager"),prev=el("button","이전"),next=el("button","다음");prev.disabled=page<=1;next.disabled=page>=pages;prev.onclick=()=>{page--;draw()};next.onclick=()=>{page++;draw()};pag.append(prev,el("span",page+" / "+pages),next);result.append(pag);
   }
   const defaults={q:"",level:0,maxLevel:62,sample:30,kills:60,minPrice:1,maxStock:"",maxHP:""};
