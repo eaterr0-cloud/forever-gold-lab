@@ -4,7 +4,7 @@ const state={server:"pvp",faction:"horde",tab:"market",page:1,market:null,other:
 const names={alliance:"얼라이언스",horde:"호드",neutral:"고블린"};
 const categories={0:"소비용품",1:"가방",2:"무기",3:"보석",4:"방어구",5:"시약",6:"투사체",7:"거래용 재료",8:"아이템 강화",9:"도안",11:"화살통",12:"퀘스트",13:"열쇠",15:"기타"};
 const tabs={market:["전체 경매장","공식 API 등록 매물의 개당 최저 즉시구매가입니다."],rare:["희소 재료 탐색","최저가 1골드 이상, 총 등록 수량 100개 이하인 거래용 재료. 판매 속도가 확인된 것은 아닙니다."],rise:["가격 변동","24시간 전후 실제 수집 기록이 확보된 아이템을 비교합니다."],compare:["진영별 가격 비교","같은 서버의 세 경매장 개당 최저가 비교입니다. 수수료 및 이동 비용은 포함하지 않습니다."],farm:["골드 파밍","포에버 실측 드랍 표본과 현재 경매장 가격을 결합해 거래용 재료의 기대 수익을 계산합니다."]};
-const pageSize=50;
+const pageSize=10;
 const nf=new Intl.NumberFormat("ko-KR");
 const dateFmt=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 function el(tag,value,cls){const n=document.createElement(tag);if(value!==undefined)n.textContent=value;if(cls)n.className=cls;return n}
