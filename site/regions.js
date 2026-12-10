@@ -114,7 +114,7 @@ function renderFarmRegions(container,rows,options){
       const link=el("a",koName(m)||m.name||"NPC #"+m.id);link.href="https://www.wowhead.com/forever/npc="+m.id;link.target="_blank";link.rel="noopener noreferrer";
       top.append(link,el("strong",fmtRevenue(a.mixedPersonal),"gold"));box.append(top);
       if(koName(m)&&m.name&&koName(m)!==m.name)box.append(el("span",m.name,"sub"));
-      box.append(el("p",(m.minLevel==null?"레벨 미확인":m.minLevel+"–"+(m.maxLevel??m.minLevel)+"레벨")+" · "+(rankNames[a.rnk]||"등급 미확인")+" · 체력 "+(a.hp?number.format(a.hp.min)+(a.hp.max!==a.hp.min?"–"+number.format(a.hp.max):""):"미확인")+" · 표본 "+number.format(a.b.opened),"sub"));
+      box.append(el("p",(m.minLevel==null?"레벨 미확인":m.minLevel+"–"+(m.maxLevel??m.minLevel)+"레벨")+" · "+(rankNames[a.rnk]||"등급 미확인")+" · 체력 "+(a.hp?number.format(a.hp.min)+(a.hp.max!==a.hp.min?"–"+number.format(a.hp.max):""):"미확인")+" · 표본 "+number.format(a.b.opened)+(a.b.opened<20?" ⚠ 낮은 신뢰도":""),"sub"));
       box.append(el("p","관측 좌표 "+p.x+", "+p.y+" · "+(p.weight===null?"대표 좌표만 확보":"보정 관측량 "+number.format(p.weight)),"sub"));
       box.append(metrics(fields.map(([label,key])=>[label,{value:Number.isFinite(a[key])?a[key]:null,known:Number.isFinite(a[key])?1:0,total:1}])));
       const loot=[...a.lootPlan].sort((a,b)=>(b.expected??0)-(a.expected??0));
