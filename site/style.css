@@ -32,3 +32,17 @@
  .farm-table td:not(:first-child):not(:last-child)::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:400;margin-bottom:3px}
  .farm-table td:first-child{font-size:15px}
 }
+
+.region-results{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.region-card{border:1px solid var(--line);border-radius:9px;margin:14px 0;padding:16px;background:#121923}
+.region-head,.region-mob-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.region-head h3{margin:0;font-size:18px;color:var(--ink)}
+.region-score{text-align:right}
+.region-score strong{font-size:21px;color:var(--gold);font-variant-numeric:tabular-nums}
+.region-mobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin-top:12px}
+.region-mob{background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:7px;min-width:0}
+.region-mob-top a{color:var(--ink);font-weight:650}
+.region-mob-top strong{color:var(--gold);white-space:nowrap}
+.region-loot{color:var(--ink);font-size:13px}
+.region-drop{padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
+.region-mob summary{cursor:pointer;font-size:13px;color:var(--gold);margin:5px 0}
