@@ -17,9 +17,9 @@ from collect import authenticate, ROOT
 OUTPUT = Path("output")
 SNAPSHOT = OUTPUT / "snapshot.json"
 CACHE = Path("cache/catalog.json")
-MAX_DETAIL = max(1, min(240, int(os.environ.get('CATALOG_BATCH', '48'))))
+MAX_DETAIL = max(1, min(720, int(os.environ.get('CATALOG_BATCH', '48'))))
 WORKERS = 3
-BUDGET_SECONDS = 180
+BUDGET_SECONDS = max(30, min(330, int(os.environ.get('CATALOG_BUDGET_SECONDS', '180'))))
 REQUEST_TIMEOUT = 8
 
 def localized(value):
@@ -76,15 +76,52 @@ def detail(i,headers):
 def main():
     snap = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     counts = Counter()
+    max_prices = {}
     for market in snap["markets"].values():
-        for row in market["items"]: counts[row["id"]] += row["listings"]
+        for row in market["items"]:
+            i=row["id"]
+            counts[i] += row["listings"]
+            p=row.get("min_unit_copper")
+            if isinstance(p,int) and p>0:
+                max_prices[i]=max(max_prices.get(i,0),p)
     ids = set(counts)
     known,retry = read_cache()
     for k,v in snap["items"].items():
         if v.get("name"): known.setdefault(int(k),{**v,"source":"blizzard-forever"})
     now=time.time()
     retry={i:t for i,t in retry.items() if t>now and i not in known}
-    pending=[i for i,_ in counts.most_common() if i not in known and i not in retry][:MAX_DETAIL]
+    # Prioritize high-value equipment, observed farming loot and commonly listed goods.
+    eligible=ids-set(known)-set(retry)
+    priority=[2801,18168,22383,14557,18405,14555,12640,284587,14146]
+    loot_counts=Counter()
+    drop_path=Path("site/data/drops.json")
+    if drop_path.exists():
+        try:
+            for mob in json.loads(drop_path.read_text(encoding="utf-8")).get("mobs",[]):
+                seen=set()
+                for mode in ("solo","duo","skin"):
+                    for entry in (mob.get(mode) or {}).get("items",[]):
+                        if len(entry)>=1 and isinstance(entry[0],int): seen.add(entry[0])
+                loot_counts.update(seen)
+        except (ValueError,OSError,TypeError):
+            print("Drop priority unavailable; proceeding with auction data.",flush=True)
+    ranked=[
+        sorted(eligible,key=lambda i:(-max_prices.get(i,0),i)),
+        sorted(eligible & set(loot_counts),key=lambda i:(-loot_counts[i],-max_prices.get(i,0),i)),
+        sorted(eligible,key=lambda i:(-counts[i],i)),
+        sorted(eligible)
+    ]
+    pending=[]; selected=set()
+    def add(i):
+        if i in eligible and i not in selected and len(pending)<MAX_DETAIL:
+            pending.append(i);selected.add(i)
+    for i in priority: add(i)
+    for i in ranked[0][:min(80,MAX_DETAIL//3)]:add(i)
+    from itertools import zip_longest
+    for pack in zip_longest(*ranked):
+        for i in pack:
+            if i is not None:add(i)
+        if len(pending)>=MAX_DETAIL:break
     errors=Counter()
     attempted=0
     before=len(known)
