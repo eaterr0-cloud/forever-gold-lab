@@ -127,7 +127,7 @@ function renderFarmRegions(container,rows,options){
         const detail=el("details");detail.append(el("summary","드랍 정보 "+loot.length+"종"));
         for(const item of loot){
           const line=el("div",undefined,"region-drop");
-          line.append(el("strong",item.name+" · "+dropObservation(item)),el("span","평균 "+item.qty.toFixed(4)+"개/마리(1인) · "+item.kind+" · 경매장 "+fmtGold(item.auction)+" · 상점 "+fmtGold(item.vendor)+" · "+(item.included!==false?(item.channel||"가격 미확인")+" 기대 "+fmtRevenue(item.expected):"추천 수익 제외"),"sub"));detail.append(line);
+          line.append(el("strong",item.name+" · "+dropObservation(item)),el("span","평균 "+item.qty.toFixed(4)+"개/마리(1인) · "+item.kind+" · 경매장 "+fmtGold(item.auction)+" · 상점 "+fmtGold(item.vendor)+" · "+(item.included!==false?(item.channel||(item.marketExcluded?"반영 가능한 판매가 없음":"가격 미확인"))+" 기대 "+fmtRevenue(item.expected):"추천 수익 제외")+(item.included!==false&&item.marketExcluded?" · 표본 부족으로 경매장 수익 제외":""),"sub"));detail.append(line);
         }
         box.append(detail);
       }
