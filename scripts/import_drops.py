@@ -47,7 +47,7 @@ def main():
         raw=r.read(30*1024*1024)
     d=json.loads(raw)
     if not isinstance(d.get("mobs"),dict):raise ValueError("Unexpected drop schema")
-    if "CC BY-SA" not in str(d.get("license","")):raise ValueError("Upstream license must be checked")
+    if "cc by sa" not in str(d.get("license","")).lower().replace("-"," ").replace("_"," "):raise ValueError("Upstream license must be checked")
     mobs=[]
     for k,m in d["mobs"].items():
         if not k.isdigit():continue
