@@ -57,7 +57,7 @@ window.renderFarm=function(container,market,el,recommend=false){
     hourButton.classList.toggle("active",!perKill);killButton.classList.toggle("active",perKill);
     hourButton.setAttribute("aria-pressed",String(!perKill));killButton.setAttribute("aria-pressed",String(perKill));
     ol.hidden=regionView;regionToggle.classList.toggle("active",regionView);mobToggle.classList.toggle("active",!regionView);
-    const coinMode=!regionView&&order.value==="coin";const vendorMode=!regionView&&["vendor","vendorhp"].includes(order.value),mixedMode=regionView||["mixed","mixedhp"].includes(order.value);const showMixed=recommend||mixedMode;recNote.hidden=!showMixed;
+    const coinMode=!regionView&&order.value==="coin";const vendorMode=!regionView&&["vendor","vendorhp"].includes(order.value),mixedMode=regionView||["mixed","mixedhp"].includes(order.value);const showMixed=mixedMode||(recommend&&!vendorMode);recNote.hidden=!showMixed;
     const alternatives={one:0,uncapped:0,stock500:0};
     for(const m of data.mobs){
       const hp=observedHP(m),rnk=npcStats[String(m.id)]?.rank||"unknown";
