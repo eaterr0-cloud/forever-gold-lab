@@ -35,7 +35,7 @@ window.renderFarm=function(container,market,el,recommend=false){
   panel.append(presets,units,form,coverage,info);panel.append(recNote);recNote.hidden=!recommend;panel.append(result,credits);container.replaceChildren(panel);
   if(!market){info.textContent="경매장 데이터를 먼저 불러와 주세요.";return}
   const priceMap=new Map(market.rows.map(r=>[r.id,r]));
-  const fmtGold=n=>n==null?"—":(n/10000).toFixed(2)+" G";
+  const fmtGold=n=>n==null?"—":(n/10000).toFixed(4)+" G";
   let data,page=1,npcNames={},npcSources={},npcStats={},vendorItems={},vendorLoaded=false;
   const rankNames={normal:"일반",elite:"정예",rareelite:"희귀 정예",worldboss:"월드 보스",rare:"희귀",trivial:"하급",minus:"하급",mixed:"혼합"};
   const number=new Intl.NumberFormat("ko-KR");
@@ -116,7 +116,7 @@ window.renderFarm=function(container,market,el,recommend=false){
     }t.append(body);result.replaceChildren(t);
     if(!rows.length){
       const empty=el("div",undefined,"empty");
-      empty.append(el("p","현재 검색 조건을 동시에 만족하는 몬스터가 없습니다."),el("p","가격·물량 조건은 각각의 재료에 적용됩니다. 미분류 아이템은 재료로 집계하지 않습니다.","sub"));
+      empty.append(el("p","현재 검색 조건을 동시에 만족하는 몬스터가 없습니다."),el("p","가격·물량 조건은 거래용 재료에만 적용됩니다. 미분류 아이템도 경매장 가격이 확인되면 전체 수익에는 포함합니다.","sub"));
       const actions=el("div",undefined,"farm-presets");
       actions.style.justifyContent="center";
       function alternative(label,n,change){
