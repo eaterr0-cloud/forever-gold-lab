@@ -7,7 +7,7 @@ from collections import defaultdict
 
 URL="https://raw.githubusercontent.com/valcheffnet/DropTables/main/data/shared.json"
 OUT=Path("site/data/drops.json")
-MIN=20
+MIN=1
 
 def count(v,k):
     n=v.get(k,0)
@@ -17,7 +17,7 @@ def loot(buckets):
     kills=sum(count(b,"kills") for b in buckets)
     opened=sum(count(b,"opened") for b in buckets)
     lootable=sum(count(b,"lootable") for b in buckets)
-    if kills<MIN or opened<MIN or not lootable: return None
+    if kills<MIN or opened<MIN: return None
     items=defaultdict(lambda:[0,0])
     for b in buckets:
         for key,v in b.get("items",{}).items():
@@ -60,6 +60,10 @@ def main():
         solo=loot([buckets.get("1",{})])
         duo=loot([buckets.get("2",{})])
         skins=skin(m.get("skins",{}))
+        # Blackthornes-only observations do not contain actual coin records.
+        contributors=m.get("from") or {}
+        if solo and contributors and all(str(key).startswith("blackthornes") for key in contributors):
+            solo["money_per_kill_copper"]=None
         if not any([solo,duo,skins]):continue
         maps=m.get("maps",{})
         mapid=max(maps,key=maps.get) if maps else None
