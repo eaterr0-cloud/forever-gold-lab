@@ -1,6 +1,14 @@
 /* Regional recommendations from observed map cells, not a spawn-density database. */
 (function(root){
 "use strict";
+function farmLootValue(quantity,auction,vendor,mode,skin=false){
+  const valid=v=>Number.isFinite(v)&&v>=0;
+  const a=valid(auction)?auction:null,v=valid(vendor)?vendor:null;
+  const share=mode==="estimate"||mode==="duo"&&skin?0.5:1;
+  const qty=quantity*share;
+  const channel=a!==null&&(v===null||a>v)?"경매장":v!==null?"상점":null;
+  return {qty,auction:a===null?null:a*qty,vendor:v===null?null:v*qty,mixed:channel===null?null:Math.max(a??0,v??0)*qty,channel};
+}
 function buildFarmRegions(rows,zones,selectedZone="all",radius=6){
   const maps=new Map(),eligible=[];
   for(const row of rows){
@@ -109,17 +117,14 @@ function renderFarmRegions(container,rows,options){
       box.append(el("p",(m.minLevel==null?"레벨 미확인":m.minLevel+"–"+(m.maxLevel??m.minLevel)+"레벨")+" · "+(rankNames[a.rnk]||"등급 미확인")+" · 체력 "+(a.hp?number.format(a.hp.min)+(a.hp.max!==a.hp.min?"–"+number.format(a.hp.max):""):"미확인")+" · 표본 "+number.format(a.b.opened),"sub"));
       box.append(el("p","관측 좌표 "+p.x+", "+p.y+" · "+(p.weight===null?"대표 좌표만 확보":"보정 관측량 "+number.format(p.weight)),"sub"));
       box.append(metrics(fields.map(([label,key])=>[label,{value:Number.isFinite(a[key])?a[key]:null,known:Number.isFinite(a[key])?1:0,total:1}])));
-      const items=new Map();
-      for(const item of a.parts){const key=item.id+":"+item.kind;items.set(key,{...item,auction:item.price,vendor:null});}
-      for(const item of a.vendorParts){const key=item.id+":"+item.kind,old=items.get(key);items.set(key,old?{...old,vendor:item.price,ev:Math.max(old.ev,item.ev)}:{...item,auction:null,vendor:item.price});}
-      const loot=[...items.values()].sort((a,b)=>b.ev-a.ev);
+      const loot=[...a.lootPlan].sort((a,b)=>(b.expected??0)-(a.expected??0));
       const preview=loot.slice(0,3).map(x=>x.name).join(" · ");
       box.append(el("p",preview||"가격 확인된 전리품 없음","region-loot"));
       if(loot.length){
         const detail=el("details");detail.append(el("summary","드랍 정보 "+loot.length+"종"));
         for(const item of loot){
           const line=el("div",undefined,"region-drop");
-          line.append(el("strong",item.name+" · "+(item.ch*100).toFixed(1)+"%"),el("span","평균 "+item.qty.toFixed(3)+"개/회 · "+item.kind+" · 경매장 "+fmtGold(item.auction)+" · 상점 "+fmtGold(item.vendor),"sub"));detail.append(line);
+          line.append(el("strong",item.name+" · "+(item.ch*100).toFixed(1)+"%"),el("span","평균 "+item.qty.toFixed(4)+"개/마리(1인) · "+item.kind+" · 경매장 "+fmtGold(item.auction)+" · 상점 "+fmtGold(item.vendor)+" · "+(item.channel||"가격 미확인")+" 기대 "+fmtRevenue(item.expected)+" · 관측 "+item.drops+"회","sub"));detail.append(line);
         }
         box.append(detail);
       }
@@ -132,5 +137,5 @@ function renderFarmRegions(container,rows,options){
   prev.disabled=current<=1;next.disabled=current>=pages;prev.onclick=()=>onPage(current-1);next.onclick=()=>onPage(current+1);pag.append(prev,el("span",visible.length+"곳 · "+current+" / "+pages),next);wrap.append(pag);container.replaceChildren(wrap);
   return current;
 }
-root.buildFarmRegions=buildFarmRegions;root.groupFarmRegions=groupFarmRegions;root.averageKnown=averageKnown;root.renderFarmRegions=renderFarmRegions;
+root.farmLootValue=farmLootValue;root.buildFarmRegions=buildFarmRegions;root.groupFarmRegions=groupFarmRegions;root.averageKnown=averageKnown;root.renderFarmRegions=renderFarmRegions;
 })(typeof module!=="undefined"&&module.exports?module.exports:window);
