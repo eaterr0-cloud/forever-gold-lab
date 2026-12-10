@@ -24,6 +24,18 @@ jobs:
           node --check site/regions.js
           node -e 'const {buildFarmRegions:b}=require("./site/regions.js");const mk=(id,x,y,v)=>({m:{id,map:"1451",xy:[x,y]},mixedPersonal:v});const r=b([mk(1,21,21,100),mk(2,23,21,100),mk(3,81,81,100)],{"1451":"실리더스"});if(r.regions.length!==1||r.regions[0].mobs.length!==2||r.regions[0].mean!==100)throw Error("Region clustering regression");console.log("Region clustering test passed")'
           python -m compileall -q scripts
+      - name: Verify zone grouping and incomplete vendor averages
+        run: |
+          node - <<'JS'
+          const assert=require('node:assert/strict');
+          const {groupFarmRegions,averageKnown}=require('./site/regions.js');
+          const groups=groupFarmRegions([{map:'1449',x:47},{map:'1451',x:57},{map:'1449',x:49}]);
+          assert.equal(groups.length,2);
+          assert.equal(groups[0].spots.length,2);
+          assert.deepEqual(averageKnown([{row:{vendorPersonal:100}},{row:{vendorPersonal:null}}],'vendorPersonal'),{value:50,known:1,total:2});
+          assert.deepEqual(averageKnown([{row:{vendorPersonal:null}}],'vendorPersonal'),{value:null,known:0,total:1});
+          console.log('Zone grouping and vendor average tests passed');
+          JS
       - name: Verify navigation and dataset structure
         run: |
           python - <<'PY'
