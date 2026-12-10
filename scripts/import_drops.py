@@ -38,7 +38,19 @@ def loot(buckets):
     money=[b.get("money") for b in buckets if count(b,"opened")>0]
     money_complete=bool(money) and all(isinstance(m,dict) and type(m.get("copper")) is int and m["copper"]>=0 for m in money)
     copper=round(factor*sum(m["copper"] for m in money)/opened,6) if money_complete else None
-    return {"kills":kills,"opened":opened,"items":rows,"money_per_kill_copper":copper}
+    result = {"kills": kills, "opened": opened, "items": rows, "money_per_kill_copper": copper}
+    if not money_complete:
+        return result
+
+    if all(type(m.get("drops")) is int and m["drops"] >= 0 for m in money):
+        drops = sum(m["drops"] for m in money)
+        if drops <= opened:
+            result["money_drops"] = drops
+    paid = [m for m in money if m["copper"] > 0]
+    if paid and all(type(m.get("min")) is int and type(m.get("max")) is int
+                    and 0 < m["min"] <= m["max"] <= m["copper"] for m in paid):
+        result["money_drop_range_copper"] = [min(m["min"] for m in paid), max(m["max"] for m in paid)]
+    return result
 
 def skin(d):
     n=count(d,"skinned")
@@ -68,6 +80,8 @@ def main():
         contributors=m.get("from") or {}
         if solo and contributors and all(str(key).startswith("blackthornes") for key in contributors):
             solo["money_per_kill_copper"]=None
+            solo.pop("money_drops", None)
+            solo.pop("money_drop_range_copper", None)
         if not any([solo,duo,skins]):continue
         maps=m.get("maps",{})
         mapid=max(maps,key=maps.get) if maps else None
