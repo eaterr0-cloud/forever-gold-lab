@@ -31,7 +31,7 @@ window.renderFarm=function(container,market,el){
       parts.sort((a,b)=>b.ev-a.ev);rows.push({m,b,parts,value,count:high.size});
     }
     rows.sort((a,b)=>order.value==="count"?b.count-a.count||b.value-a.value:order.value==="sample"?b.b.opened-a.b.opened:b.value-a.value);
-    info.textContent=rows.length+"종 · "+(g==="solo"?"솔플":"2인") +" 표본 기준 · 원본 경매장 가격 적용 · 시간당 처치 수는 입력 가정 · 체력 데이터 미확보";
+    info.textContent=rows.length+"종 · "+(g==="solo"?"솔플":"2인") +" 표본 기준 · 원본 경매장 가격 적용 · 시간당 처치 수 및 2인 균등 분배는 가정 · 관측 전리품을 전체 획득량으로 간주 · 체력 데이터 미확보";
     const t=el("table"),head=el("thead"),hr=el("tr");["몬스터 / 위치","레벨","표본","고가 재료","마리당 기대값","1인당 기대 G/h","주요 재료"].forEach(x=>hr.append(el("th",x)));head.append(hr);t.append(head);const body=el("tbody");
     const pages=Math.max(1,Math.ceil(rows.length/40));page=Math.min(page,pages);
     for(const r of rows.slice((page-1)*40,page*40)){
