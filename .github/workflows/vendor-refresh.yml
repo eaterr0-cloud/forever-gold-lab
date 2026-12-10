@@ -1,0 +1,45 @@
+name: Forever vendor sale price refresh
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 */3 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/vendor_prices.py'
+      - '.github/workflows/vendor-refresh.yml'
+permissions:
+  contents: write
+concurrency:
+  group: forever-public-refresh
+  cancel-in-progress: false
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate code and ensure coin loot data
+        run: |
+          python -m compileall -q scripts
+          node --check site/farm.js
+          if ! grep -q '"money_per_kill_copper"' site/data/drops.json; then python scripts/import_drops.py; fi
+      - name: Resolve vendor prices
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: python scripts/vendor_prices.py
+      - name: Commit known vendor prices and coin observations
+        run: |
+          git config user.name "forever-gold-lab[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/vendor-prices.json site/data/drops.json state/vendor-retries.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Refresh vendor sale prices and coin loot observations"
+          git pull --rebase origin main
+          git push origin HEAD:main
