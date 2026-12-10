@@ -1,0 +1,33 @@
+name: Forever KR market collection test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/collect.py'
+      - '.github/workflows/collect-test.yml'
+permissions:
+  contents: read
+concurrency:
+  group: market-collection-test
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Collect and validate six markets
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: python scripts/collect.py
+      - name: Save aggregate test output
+        uses: actions/upload-artifact@v4
+        with:
+          name: market-collection-test
+          path: output/
+          retention-days: 1
