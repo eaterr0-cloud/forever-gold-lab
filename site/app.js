@@ -57,9 +57,10 @@ function itemCell(r){const td=el("td",undefined,"item");const a=el("a",name(r));
 function changeCell(v){const td=el("td");td.append(pct(v));return td;}
 function render(){
   $("sectionTitle").textContent=tabs[state.tab][0];$("sectionDesc").textContent=tabs[state.tab][1];
-  $("marketControls").hidden=state.tab==="farm";$("pager").hidden=true;
+  $("marketControls").hidden=state.tab==="farm";$("knownOnly").parentElement.parentElement.hidden=state.tab==="farm";$("pager").hidden=true;
   if(state.tab==="farm"){window.renderFarm($("results"),state.market,el);return;}
   if(!state.market)return;
+  $("catalogHint").textContent="이름 확인 "+fmt(state.market.named_items)+" / "+fmt(state.market.items)+"종 · 미확인 아이템은 ID로 표시됩니다.";
   if(state.tab==="compare"&&!state.other){showMessage("진영별 가격을 불러오는 중입니다.");return;}
   const q=$("search").value.trim().toLowerCase(),cat=$("category").value,sub=$("subcategory").value;
   const min=Number($("minPrice").value||0)*10000,max=$("maxQty").value===""?Infinity:Number($("maxQty").value);
@@ -70,7 +71,7 @@ function render(){
     const union=new Map();for(const f of Object.keys(names))for(const r of state.other[f].rows){if(!union.has(r.id)||f===state.faction)union.set(r.id,r);}
     rows=[...union.values()];
   }
-  rows=rows.filter(r=>(!q||name(r).toLowerCase().includes(q)||String(r.id).includes(q))&&(cat==="all"||String(r.class_id??"unknown")===cat)&&(sub==="all"||r.subclass===sub)&&(min===0||(r.price!=null&&r.price>=min))&&r.qty<=max);
+  rows=rows.filter(r=>(!$("knownOnly").checked||Boolean(r.name))&&(!q||name(r).toLowerCase().includes(q)||String(r.id).includes(q))&&(cat==="all"||String(r.class_id??"unknown")===cat)&&(sub==="all"||r.subclass===sub)&&(min===0||(r.price!=null&&r.price>=min))&&r.qty<=max);
   if(state.tab==="rare")rows=rows.filter(r=>r.class_id===7&&r.price>=10000&&r.qty<=100);
   if(state.tab==="rise")rows=rows.filter(r=>r.change24!=null);
   const sort=$("sort").value;
@@ -88,7 +89,7 @@ function render(){
 $("server").addEventListener("change",e=>{state.server=e.target.value;state.page=1;load();});
 $("factions").addEventListener("click",e=>{const b=e.target.closest("button[data-faction]");if(!b)return;state.faction=b.dataset.faction;document.querySelectorAll("#factions button").forEach(x=>x.classList.toggle("active",x===b));state.page=1;load();});
 $("tabs").addEventListener("click",e=>{const b=e.target.closest("button[data-tab]");if(!b)return;state.tab=b.dataset.tab;document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));state.page=1;$("sort").value=state.tab==="rare"?"qty":state.tab==="rise"?"up":"name";render();if(state.tab==="compare"&&state.market&&!state.other)loadComparison();});
-for(const id of ["search","sort","subcategory","minPrice","maxQty"])$(id).addEventListener("input",()=>{state.page=1;render();});
+for(const id of ["search","sort","subcategory","minPrice","maxQty","knownOnly"])$(id).addEventListener("input",()=>{state.page=1;render();});
 $("category").addEventListener("change",()=>{syncSub();state.page=1;render();});
 $("prev").addEventListener("click",()=>{state.page--;render();});$("next").addEventListener("click",()=>{state.page++;render();});$("refresh").addEventListener("click",load);
 load();
