@@ -50,26 +50,26 @@ jobs:
           CATALOG_BATCH: '720'
           CATALOG_BUDGET_SECONDS: '330'
         run: python scripts/catalog.py
-      - name: Resolve official Korean creature names
-        continue-on-error: true
-        env:
-          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
-          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
-        run: python scripts/npc_names.py
       - name: Prepare public aggregate data and history
         run: |
           python scripts/publish_data.py
           mkdir -p state
           cp cache/catalog.json state/catalog.json
-      - name: Commit generated data only
+      - name: Commit market snapshots and history
         run: |
           git config user.name "forever-gold-lab[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data state
+          git add site/data/manifest.json \
+            site/data/pvp-{alliance,horde,neutral}.json \
+            site/data/normal-{alliance,horde,neutral}.json \
+            state/history state/catalog.json
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Refresh official market aggregates"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1
       - name: Save diagnostic summary
         if: always()
         uses: actions/upload-artifact@v4
