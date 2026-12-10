@@ -2,3 +2,33 @@
 .catalog-options{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 14px;color:var(--muted);font-size:13px}.catalog-options label{display:flex;align-items:center;gap:8px;cursor:pointer}.catalog-options input{accent-color:var(--gold);width:15px;height:15px}
 
 .farm-presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.farm-presets button{font-size:13px;padding:7px 11px}.farm-presets .sub{margin-right:6px}
+
+/* Farming results fit the available width; other market tables retain their layout. */
+.farm-results{min-width:0;max-width:100%;overflow-x:visible}
+.farm-table{table-layout:fixed;width:100%;white-space:normal}
+.farm-table th,.farm-table td{min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal;padding:10px 5px;font-size:13px;vertical-align:middle}
+.farm-table th{font-size:11px;line-height:1.4}
+.farm-table td.item{min-width:0}
+.farm-table .sub{font-size:10px;line-height:1.4}
+.farm-table th:nth-child(1){width:19%}
+.farm-table th:nth-child(2){width:8%}
+.farm-table th:nth-child(3){width:9%}
+.farm-table th:nth-child(4){width:5%}
+.farm-table th:nth-child(5){width:5%}
+.farm-table th:nth-child(6){width:9%}
+.farm-table th:nth-child(7){width:10%}
+.farm-table th:nth-child(8){width:8%}
+.farm-table th:nth-child(9){width:11%}
+.farm-table th:nth-child(10){width:16%;text-align:left}
+.farm-table td:nth-child(9){font-weight:600}
+.farm-table details{max-width:100%;min-width:0}
+.farm-table summary{cursor:pointer;overflow-wrap:anywhere;line-height:1.4}
+@media(max-width:760px){
+ .farm-table,.farm-table tbody{display:block;width:100%}
+ .farm-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .farm-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+ .farm-table td,.farm-table td.item{display:block;width:auto;text-align:left;border:0;padding:6px;min-width:0}
+ .farm-table td:first-child,.farm-table td:last-child{grid-column:1/-1}
+ .farm-table td:not(:first-child):not(:last-child)::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:400;margin-bottom:3px}
+ .farm-table td:first-child{font-size:15px}
+}
