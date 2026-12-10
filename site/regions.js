@@ -67,15 +67,15 @@ function averageKnown(mobs,key){
   return {value:known.length?known.reduce((a,b)=>a+b,0)/mobs.length:null,known:known.length,total:mobs.length};
 }
 function renderFarmRegions(container,rows,options){
-  const {el,zones,zone,k,koName,rankNames,number,fmtGold,page,onPage,activeRegion,onRegion}=options;
+  const {el,zones,zone,k,fmtRevenue,perKill,koName,rankNames,number,fmtGold,page,onPage,activeRegion,onRegion}=options;
   const {regions,median,eligible}=buildFarmRegions(rows,zones,zone);
   const groups=groupFarmRegions(regions);
   const selected=groups.find(g=>g.map===activeRegion)||groups[0];
   const visible=selected?.spots||[];
   const size=10,pages=Math.max(1,Math.ceil(visible.length/size)),current=Math.max(1,Math.min(page,pages));
   const wrap=el("div",undefined,"region-results");
-  wrap.append(el("p",regions.length+"곳 · 좌표 확인 "+eligible+"종 · 기대값 상위 절반(기준 "+fmtGold(median*k)+"/h) · 지도 좌표 반경 6 이내 서로 다른 몬스터 2종 이상","sub"));
-  wrap.append(el("p","추천 수익은 각 몬스터를 같은 비율로 사냥한다고 가정한 1인당 시간당 기대 매출입니다. 종별 수익을 더하지 않습니다. 혼합 판매에는 상점가와 동전이 이미 포함되어 있으며, 경매장·상점+동전 수익을 다시 더하지 않습니다. 확인되지 않은 값은 제외되어 일부 합계가 과소 추정될 수 있습니다. 좌표는 관측 위치이며 실제 젠 밀도·리젠 시간·경쟁 여부는 미확인입니다.","sub"));
+  wrap.append(el("p",regions.length+"곳 · 좌표 확인 "+eligible+"종 · 기대값 상위 절반(기준 "+fmtRevenue(median)+") · 지도 좌표 반경 6 이내 서로 다른 몬스터 2종 이상","sub"));
+  wrap.append(el("p","추천 수익은 각 몬스터를 같은 비율로 사냥한다고 가정한 1인당 기대 매출입니다. 종별 수익을 더하지 않습니다. 혼합 판매에는 상점가와 동전이 이미 포함되어 있으며, 경매장·상점+동전 수익을 다시 더하지 않습니다. 확인되지 않은 값은 제외되어 일부 합계가 과소 추정될 수 있습니다. 좌표는 관측 위치이며 실제 젠 밀도·리젠 시간·경쟁 여부는 미확인입니다.","sub"));
   const tabs=el("div",undefined,"region-tabs");
   tabs.setAttribute("role","group");tabs.setAttribute("aria-label","추천 사냥터 지역 선택");
   for(const g of groups){
@@ -89,7 +89,7 @@ function renderFarmRegions(container,rows,options){
     const grid=el("div",undefined,"region-metrics");
     for(const [label,data] of entries){
       const cell=el("div",undefined,"region-metric");
-      cell.append(el("span",label,"sub"),el("strong",data.value===null?"—":fmtGold(data.value*k)+"/h"));
+      cell.append(el("span",label,"sub"),el("strong",fmtRevenue(data.value)));
       if(data.known<data.total)cell.append(el("span","일부 확인 "+data.known+"/"+data.total,"sub"));
       grid.append(cell);
     }
@@ -99,12 +99,12 @@ function renderFarmRegions(container,rows,options){
   for(const [i,r] of visible.slice((current-1)*size,current*size).entries()){
     const card=el("section",undefined,"region-card"),head=el("div",undefined,"region-head");
     const title=el("div");title.append(el("h3",((current-1)*size+i+1)+". "+zones[r.map]+" · ("+r.x+", "+r.y+")"),el("p","주변 고수익 몬스터 "+r.mobs.length+"종 · 관측 좌표 반경 6","sub"));
-    const score=el("div",undefined,"region-score");score.append(el("strong",fmtGold(r.mean*k)+"/h"),el("span","1인당 혼합 기대 매출","sub"));head.append(title,score);card.append(head,metrics(fields.map(([label,key])=>[label,averageKnown(r.mobs,key)])));
+    const score=el("div",undefined,"region-score");score.append(el("strong",fmtRevenue(r.mean)),el("span","1인당 "+(perKill?"마리당":"시간당")+" 혼합 기대 매출","sub"));head.append(title,score);card.append(head,metrics(fields.map(([label,key])=>[label,averageKnown(r.mobs,key)])));
     const mobs=el("div",undefined,"region-mobs");
     for(const p of r.mobs){
       const a=p.row,m=a.m,box=el("article",undefined,"region-mob"),top=el("div",undefined,"region-mob-top");
       const link=el("a",koName(m)||m.name||"NPC #"+m.id);link.href="https://www.wowhead.com/forever/npc="+m.id;link.target="_blank";link.rel="noopener noreferrer";
-      top.append(link,el("strong",fmtGold(a.mixedPersonal*k)+"/h","gold"));box.append(top);
+      top.append(link,el("strong",fmtRevenue(a.mixedPersonal),"gold"));box.append(top);
       if(koName(m)&&m.name&&koName(m)!==m.name)box.append(el("span",m.name,"sub"));
       box.append(el("p",(m.minLevel==null?"레벨 미확인":m.minLevel+"–"+(m.maxLevel??m.minLevel)+"레벨")+" · "+(rankNames[a.rnk]||"등급 미확인")+" · 체력 "+(a.hp?number.format(a.hp.min)+(a.hp.max!==a.hp.min?"–"+number.format(a.hp.max):""):"미확인")+" · 표본 "+number.format(a.b.opened),"sub"));
       box.append(el("p","관측 좌표 "+p.x+", "+p.y+" · "+(p.weight===null?"대표 좌표만 확보":"보정 관측량 "+number.format(p.weight)),"sub"));
@@ -123,7 +123,7 @@ function renderFarmRegions(container,rows,options){
         }
         box.append(detail);
       }
-      box.append(el("span","상점가 미확인 "+a.vendorMissing+"종 · 직접 동전 "+fmtGold(a.coinPersonal==null?null:a.coinPersonal*k)+"/h","sub"));mobs.append(box);
+      box.append(el("span","상점가 미확인 "+a.vendorMissing+"종 · 직접 동전 "+fmtRevenue(a.coinPersonal),"sub"));mobs.append(box);
     }
     card.append(mobs);wrap.append(card);
   }
