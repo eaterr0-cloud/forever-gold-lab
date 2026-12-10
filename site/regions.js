@@ -78,7 +78,7 @@ function averageKnown(mobs,key){
   return {value:known.length?known.reduce((a,b)=>a+b,0)/mobs.length:null,known:known.length,total:mobs.length};
 }
 function renderFarmRegions(container,rows,options){
-  const {el,zones,zone,k,fmtRevenue,perKill,koName,rankNames,number,fmtGold,dropObservation=item=>"관측 "+item.drops+"회",page,onPage,activeRegion,onRegion}=options;
+  const {el,zones,zone,k,fmtRevenue,perKill,koName,rankNames,number,fmtGold,dropObservation=item=>"관측 "+item.drops+"회",everlootDetails,page,onPage,activeRegion,onRegion}=options;
   const {regions,median,eligible}=buildFarmRegions(rows,zones,zone);
   const groups=groupFarmRegions(regions);
   const selected=groups.find(g=>g.map===activeRegion)||groups[0];
@@ -131,6 +131,8 @@ function renderFarmRegions(container,rows,options){
         }
         box.append(detail);
       }
+      const reference=everlootDetails?.(a);
+      if(reference)box.append(reference);
       if(loot.some(item=>item.included!==false))box.append(el("span","상점가 미확인 "+a.vendorMissing+"종","sub"));mobs.append(box);
     }
     card.append(mobs);wrap.append(card);

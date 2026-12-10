@@ -3,10 +3,14 @@ import json
 from pathlib import Path
 from datetime import datetime, timezone
 import urllib.request
+import subprocess
 from collections import defaultdict
+
+from import_everloot import collect as collect_everloot
 
 URL="https://raw.githubusercontent.com/valcheffnet/DropTables/main/data/shared.json"
 OUT=Path("site/data/drops.json")
+EVERLOOT_OUT=OUT.with_name("everloot-drops.json")
 MIN=1
 
 def count(v,k):
@@ -91,6 +95,15 @@ def main():
     tmp.write_text(json.dumps(out,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     tmp.replace(OUT)
     print("Drop observations:",len(mobs),"mobs;",sum(bool(m["solo"]) for m in mobs),"solo;",sum(bool(m["duo"]) for m in mobs),"duo;",sum(bool(m["skin"]) for m in mobs),"skinning")
+
+    try:
+        reference = collect_everloot({m["id"] for m in mobs})
+        tmp = EVERLOOT_OUT.with_suffix(".tmp")
+        tmp.write_text(json.dumps(reference, separators=(",", ":")) + "\n", encoding="utf-8")
+        tmp.replace(EVERLOOT_OUT)
+        print("Everloot reference:", len(reference["mobs"]), "mobs")
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        print("Everloot refresh skipped; keeping existing data:", error)
 
 if __name__=="__main__":
     assert loot([{"kills":100,"opened":80,"lootable":80,"items":{"1":{"drops":20,"qty":40}}}])["items"][0]==[1,.2,.4,20]
