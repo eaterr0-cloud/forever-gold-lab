@@ -57,3 +57,5 @@
 .region-mob .region-metric{padding:6px}
 .region-mob .region-metric strong{font-size:13px}
 @media(max-width:700px){.region-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.region-score{text-align:left}}
+
+.farm-unit-switch{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}.farm-unit-switch button{font-size:13px;padding:8px 14px}.filters input:disabled{opacity:.45;cursor:not-allowed}
