@@ -36,6 +36,21 @@ jobs:
           assert.deepEqual(averageKnown([{row:{vendorPersonal:null}}],'vendorPersonal'),{value:null,known:0,total:1});
           console.log('Zone grouping and vendor average tests passed');
           JS
+      - name: Verify expected revenue and party sharing
+        run: |
+          node - <<'JS'
+          const assert=require('node:assert/strict');
+          const {farmLootValue}=require('./site/regions.js');
+          assert.deepEqual(farmLootValue(0.25,8000,1000,'solo'),{qty:0.25,auction:2000,vendor:250,mixed:2000,channel:'경매장'});
+          assert.equal(farmLootValue(0.25,8000,1000,'estimate').mixed,1000);
+          assert.equal(farmLootValue(0.25,8000,1000,'duo').mixed,2000);
+          assert.equal(farmLootValue(0.25,8000,1000,'duo',true).mixed,1000);
+          assert.equal(farmLootValue(0.25,100,200,'solo').mixed,50);
+          assert.equal(farmLootValue(0.25,null,null,'solo').mixed,null);
+          assert.equal(farmLootValue(0.25,null,0,'solo').mixed,0);
+          assert.equal(farmLootValue(0.25,8000,null,'solo').mixed,2000);
+          console.log('Revenue arithmetic and party sharing passed');
+          JS
       - name: Verify navigation and dataset structure
         run: |
           python - <<'PY'
