@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const state={server:"pvp",faction:"horde",tab:"market",page:1,market:null,other:null,seq:0};
 const names={alliance:"얼라이언스",horde:"호드",neutral:"고블린"};
 const categories={0:"소비용품",1:"가방",2:"무기",3:"보석",4:"방어구",5:"시약",6:"투사체",7:"거래용 재료",8:"아이템 강화",9:"도안",11:"화살통",12:"퀘스트",13:"열쇠",15:"기타"};
-const tabs={market:["전체 경매장","공식 API 등록 매물의 개당 최저 즉시구매가입니다."],rare:["희소 재료 탐색","최저가 1골드 이상, 총 등록 수량 100개 이하인 거래용 재료. 판매 속도가 확인된 것은 아닙니다."],rise:["가격 변동","24시간 전후 실제 수집 기록이 확보된 아이템을 비교합니다."],compare:["진영별 가격 비교","같은 서버의 세 경매장 개당 최저가 비교입니다. 수수료 및 이동 비용은 포함하지 않습니다."],farm:["골드 파밍","공식 경매장 가격은 연결됩니다. 몬스터 드랍 DB는 사용 권한 및 정확성 검증 후 추가합니다."]};
+const tabs={market:["전체 경매장","공식 API 등록 매물의 개당 최저 즉시구매가입니다."],rare:["희소 재료 탐색","최저가 1골드 이상, 총 등록 수량 100개 이하인 거래용 재료. 판매 속도가 확인된 것은 아닙니다."],rise:["가격 변동","24시간 전후 실제 수집 기록이 확보된 아이템을 비교합니다."],compare:["진영별 가격 비교","같은 서버의 세 경매장 개당 최저가 비교입니다. 수수료 및 이동 비용은 포함하지 않습니다."],farm:["골드 파밍","포에버 실측 드랍 표본과 현재 경매장 가격을 결합해 거래용 재료의 기대 수익을 계산합니다."]};
 const pageSize=50;
 const nf=new Intl.NumberFormat("ko-KR");
 const dateFmt=new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
@@ -58,11 +58,7 @@ function changeCell(v){const td=el("td");td.append(pct(v));return td;}
 function render(){
   $("sectionTitle").textContent=tabs[state.tab][0];$("sectionDesc").textContent=tabs[state.tab][1];
   $("marketControls").hidden=state.tab==="farm";$("pager").hidden=true;
-  if(state.tab==="farm"){
-    const d=el("div",undefined,"empty");d.append(el("h3","몬스터 드랍 데이터 검증 중"),el("p","드랍률과 체력이 확보되기 전에는 시간당 수익 순위를 제공하지 않습니다."),el("p","계산기: 개당 골드 × 드랍률(%) ÷ 100 × 시간당 처치 수 ÷ 인원"));
-    const inputs=[["개당 가격(G)",1],["드랍 확률(%)",10],["시간당 처치 수",60],["분배 인원",1]].map(([label,value])=>{const l=el("label",label+" ");const i=el("input");i.type="number";i.min="0";i.value=value;i.step="any";l.append(i);d.append(l,el("br"));return i;});
-    const result=el("h3");function calc(){const [p,r,k,n]=inputs.map(i=>Number(i.value));result.textContent=p>=0&&r>=0&&r<=100&&k>=0&&n>=1?"1인당 재료 기대 수익: "+(p*r/100*k/n).toFixed(2)+" G/h":"입력 범위를 확인해 주세요.";}inputs.forEach(i=>i.addEventListener("input",calc));calc();d.append(result);$("results").replaceChildren(d);return;
-  }
+  if(state.tab==="farm"){window.renderFarm($("results"),state.market,el);return;}
   if(!state.market)return;
   if(state.tab==="compare"&&!state.other){showMessage("진영별 가격을 불러오는 중입니다.");return;}
   const q=$("search").value.trim().toLowerCase(),cat=$("category").value,sub=$("subcategory").value;
