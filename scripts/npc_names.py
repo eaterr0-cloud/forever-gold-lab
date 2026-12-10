@@ -47,7 +47,9 @@ def main():
     if not DROPS.exists():
         print("No drop dataset yet.");return
     mobs=read(DROPS,{})["mobs"]
-    names=read(OUT,{}).get("names",{})
+    previous=read(OUT,{})
+    names=previous.get("names",{})
+    sources=previous.get("sources",{k:{"type":"blizzard-api"} for k in names})
     retry=read(RETRY,{})
     now=time.time()
     retry={k:v for k,v in retry.items() if v>now and k not in names}
@@ -69,6 +71,7 @@ def main():
                     key=str(npc)
                     if name:
                         names[key]=name
+                        sources[key]={"type":"blizzard-api"}
                         added+=1
                         retry.pop(key,None)
                     else:
@@ -77,7 +80,7 @@ def main():
                 if any(errors[x] for x in ("http_401","http_403","http_429")):break
                 time.sleep(.2)
     if added or not OUT.exists():
-        save(OUT,{"source":"Blizzard Game Data API","locale":"ko_KR","namespace":"static-forever-kr","updated_at":datetime.now(timezone.utc).isoformat(),"names":names})
+        save(OUT,{**previous,"source":previous.get("source","Blizzard Game Data API"),"locale":"ko_KR","namespace":"static-forever-kr","updated_at":datetime.now(timezone.utc).isoformat(),"names":names,"sources":sources})
     save(RETRY,retry)
     print(json.dumps({"npc_count":len(ids),"named":sum(str(i) in names for i in ids),"attempted":attempted,"added":added,"errors":dict(errors),"priority_names":{str(i):names.get(str(i)) for i in PRIORITY}},ensure_ascii=False))
 
