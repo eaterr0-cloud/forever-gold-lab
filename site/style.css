@@ -46,3 +46,14 @@
 .region-loot{color:var(--ink);font-size:13px}
 .region-drop{padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
 .region-mob summary{cursor:pointer;font-size:13px;color:var(--gold);margin:5px 0}
+
+.region-tabs{display:flex;flex-wrap:wrap;gap:7px;padding:10px 0;border-bottom:1px solid var(--line);margin:10px 0}
+.region-tabs button{font-size:13px;padding:8px 12px;max-width:100%;white-space:normal}
+.region-zone-title{font-weight:650;color:var(--ink);margin:12px 0 4px}
+.region-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.region-metric{min-width:0;background:#101620;border:1px solid var(--line);border-radius:6px;padding:8px;overflow-wrap:anywhere}
+.region-metric strong{display:block;color:var(--gold);font-size:14px;font-variant-numeric:tabular-nums}
+.region-mob .region-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.region-mob .region-metric{padding:6px}
+.region-mob .region-metric strong{font-size:13px}
+@media(max-width:700px){.region-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.region-score{text-align:left}}
