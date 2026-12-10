@@ -36,7 +36,7 @@ function buildFarmRegions(rows,zones,selectedZone="all",radius=6){
       cells.get(key).push(p);
     }
   }
-  const candidates=[];
+  const candidates=[],singleSpecies=[];
   for(const [map,cells] of maps){
     for(const anchor of cells.values()){
       const {x,y}=anchor[0],members=new Map();
@@ -47,16 +47,19 @@ function buildFarmRegions(rows,zones,selectedZone="all",radius=6){
           if(!prev||((p.weight??0)>(prev.weight??0)))members.set(id,p);
         }
       }
-      if(members.size<2)continue;
+      if(members.size<2&&selectedZone==="all")continue;
       const mobs=[...members.values()].sort((a,b)=>b.row.mixedPersonal-a.row.mixedPersonal);
       const mean=mobs.reduce((s,p)=>s+p.row.mixedPersonal,0)/mobs.length;
-      candidates.push({map,x,y,mobs,mean});
+      (mobs.length===1?singleSpecies:candidates).push({map,x,y,mobs,mean});
     }
   }
-  candidates.sort((a,b)=>b.mean-a.mean||b.mobs.length-a.mobs.length||a.map.localeCompare(b.map)||a.x-b.x||a.y-b.y);
+  const byValue=(a,b)=>b.mean-a.mean||b.mobs.length-a.mobs.length||a.map.localeCompare(b.map)||a.x-b.x||a.y-b.y;
+  candidates.sort(byValue);
+  singleSpecies.sort(byValue);
   const regions=[];
-  for(const c of candidates){
-    if(regions.some(r=>r.map===c.map&&Math.hypot(r.x-c.x,r.y-c.y)<=radius*2))continue;
+  for(const c of [...candidates,...singleSpecies]){
+    if(regions.some(r=>r.map===c.map&&Math.hypot(r.x-c.x,r.y-c.y)<=radius*2&&
+      (c.mobs.length>1||r.mobs.some(p=>p.row.m.id===c.mobs[0].row.m.id))))continue;
     regions.push(c);
   }
   return {regions,median,eligible:eligible.length};
@@ -82,7 +85,7 @@ function renderFarmRegions(container,rows,options){
   const visible=selected?.spots||[];
   const size=10,pages=Math.max(1,Math.ceil(visible.length/size)),current=Math.max(1,Math.min(page,pages));
   const wrap=el("div",undefined,"region-results");
-  wrap.append(el("p",regions.length+"곳 · 좌표 확인 "+eligible+"종 · 기대값 상위 절반(기준 "+fmtRevenue(median)+") · 지도 좌표 반경 6 이내 서로 다른 몬스터 2종 이상","sub"));
+  wrap.append(el("p",regions.length+"곳 · 좌표 확인 "+eligible+"종 · 기대값 상위 절반(기준 "+fmtRevenue(median)+") · 지도 좌표 반경 6 이내 서로 다른 몬스터 2종 이상"+(zone==="all"?" · 단일종 관측은 사냥 지역 선택 시 표시":" · 단일종 관측 지점도 표시"),"sub"));
   wrap.append(el("p","추천 수익은 각 몬스터를 같은 비율로 사냥한다고 가정한 1인당 기대 매출입니다. 종별 수익을 더하지 않습니다. 혼합 판매에는 상점가와 동전이 이미 포함되어 있으며, 경매장·상점+동전 수익을 다시 더하지 않습니다. 확인되지 않은 값은 제외되어 일부 합계가 과소 추정될 수 있습니다. 좌표는 관측 위치이며 실제 젠 밀도·리젠 시간·경쟁 여부는 미확인입니다.","sub"));
   const tabs=el("div",undefined,"region-tabs");
   tabs.setAttribute("role","group");tabs.setAttribute("aria-label","추천 사냥터 지역 선택");
@@ -106,7 +109,7 @@ function renderFarmRegions(container,rows,options){
   const fields=[["경매장 판매","personal"],["상점 판매","vendorPersonal"],["직접 동전","coinPersonal"],["상점+동전","cashPersonal"]];
   for(const [i,r] of visible.slice((current-1)*size,current*size).entries()){
     const card=el("section",undefined,"region-card"),head=el("div",undefined,"region-head");
-    const title=el("div");title.append(el("h3",((current-1)*size+i+1)+". "+zones[r.map]+" · ("+r.x+", "+r.y+")"),el("p","주변 고수익 몬스터 "+r.mobs.length+"종 · 관측 좌표 반경 6","sub"));
+    const title=el("div");title.append(el("h3",((current-1)*size+i+1)+". "+zones[r.map]+" · ("+r.x+", "+r.y+")"),el("p",r.mobs.length===1?"고수익 몬스터 1종 관측 · 젠 밀도 미확인":"주변 고수익 몬스터 "+r.mobs.length+"종 · 관측 좌표 반경 6","sub"));
     const score=el("div",undefined,"region-score");score.append(el("strong",fmtRevenue(r.mean)),el("span","1인당 "+(perKill?"마리당":"시간당")+" 혼합 기대 매출","sub"));head.append(title,score);card.append(head,metrics(fields.map(([label,key])=>[label,averageKnown(r.mobs,key)])));
     const mobs=el("div",undefined,"region-mobs");
     for(const p of r.mobs){
@@ -132,7 +135,7 @@ function renderFarmRegions(container,rows,options){
     }
     card.append(mobs);wrap.append(card);
   }
-  if(!regions.length)wrap.append(el("div","현재 조건에서 가까운 고수익 몬스터 2종 이상이 관측된 지역이 없습니다. 레벨·표본·지역 조건을 완화하거나 몬스터별 보기로 확인하세요.","empty"));
+  if(!regions.length)wrap.append(el("div",(zone==="all"?"현재 조건에서 가까운 고수익 몬스터 2종 이상이 관측된 지역이 없습니다.":"선택한 지역에서 현재 조건에 맞는 고수익 몬스터 관측 지점이 없습니다.")+" 레벨·표본·지역 조건을 완화하거나 몬스터별 보기로 확인하세요.","empty"));
   const pag=el("div",undefined,"pager"),prev=el("button","이전"),next=el("button","다음");
   prev.disabled=current<=1;next.disabled=current>=pages;prev.onclick=()=>onPage(current-1);next.onclick=()=>onPage(current+1);pag.append(prev,el("span",visible.length+"곳 · "+current+" / "+pages),next);wrap.append(pag);container.replaceChildren(wrap);
   return current;
