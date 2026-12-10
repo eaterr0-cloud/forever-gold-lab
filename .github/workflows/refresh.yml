@@ -33,6 +33,7 @@ jobs:
         run: |
           python -m compileall -q scripts
           node --check site/app.js
+          node --check site/farm.js
           mkdir -p cache
           if [ -f state/catalog.json ]; then cp state/catalog.json cache/catalog.json; fi
       - name: Collect six markets
@@ -46,6 +47,12 @@ jobs:
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
           CATALOG_BATCH: '240'
         run: python scripts/catalog.py
+      - name: Resolve official Korean creature names
+        continue-on-error: true
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: python scripts/npc_names.py
       - name: Prepare public aggregate data and history
         run: |
           python scripts/publish_data.py
