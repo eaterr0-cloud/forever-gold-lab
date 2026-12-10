@@ -18,7 +18,8 @@ window.renderFarm=function(container,market,el){
   if(!market){info.textContent="경매장 데이터를 먼저 불러와 주세요.";return}
   const priceMap=new Map(market.rows.map(r=>[r.id,r]));
   const fmtGold=n=>(n/10000).toFixed(2)+" G";
-  let data,page=1;
+  let data,page=1,npcNames={};
+  const koName=m=>npcNames[String(m.id)]||null;
   function draw(){
     if(!data)return;
     const maxStock=controls.maxStock.value===""?Infinity:Math.max(0,Number(controls.maxStock.value)),min=Number(controls.minPrice.value)*10000,minSample=Math.max(20,Number(controls.sample.value)||20),k=Math.max(0,Number(controls.kills.value)||0),q=controls.q.value.toLowerCase().trim(),g=group.value,bucketKey=g==="estimate"?"solo":g;
@@ -32,20 +33,21 @@ window.renderFarm=function(container,market,el){
       function add(bucket,kind){for(const [id,ch,qty,drops] of bucket.items){const p=priceMap.get(id);if(!p||p.price==null||p.class_id!==7)continue;const ev=p.price*qty;value+=ev;if(kind==="무두질")skinValue+=ev;if(p.price>=min&&p.qty<=maxStock)high.add(id);parts.push({id,name:p.name||"아이템 #"+id,ch,qty,drops,price:p.price,ev,kind,stock:p.qty});}}
       add(b,"전리품");if(skin.checked&&m.skin&&m.skin.opened>=minSample)add(m.skin,"무두질");
       if(!parts.length||value<=0||rare.checked&&high.size<2||maxStock!==Infinity&&high.size===0)continue;
-      if(q&&!((m.name||"").toLowerCase().includes(q)||String(m.id).includes(q)||zoneName(m.map).includes(q)||parts.some(p=>p.name.toLowerCase().includes(q)||String(p.id).includes(q))))continue;
+      if(q&&!((koName(m)||"").toLowerCase().includes(q)||(m.name||"").toLowerCase().includes(q)||String(m.id).includes(q)||zoneName(m.map).includes(q)||parts.some(p=>p.name.toLowerCase().includes(q)||String(p.id).includes(q))))continue;
       parts.sort((a,b)=>b.ev-a.ev);rows.push({m,b,parts,value,count:high.size,personal:g==="estimate"?value/2:g==="duo"?value-skinValue/2:value});
     }
     rows.sort((a,b)=>order.value==="count"?b.count-a.count||b.value-a.value:order.value==="sample"?b.b.opened-a.b.opened:b.value-a.value);
-    info.textContent=rows.length+"종 · "+(g==="estimate"?"솔플 기록을 2인이 균등 분배한다고 가정":g==="duo"?"2인 파티의 개인 전리품 기록 (무두질은 균등 분배 가정)":"솔플 관측 기록")+" · 거래용 재료만 집계 (미분류 제외) · 처치 속도는 입력 가정 · 체력 미확보 · 경매장 수수료 제외";
+    info.textContent=rows.length+"종 · "+(g==="estimate"?"솔플 기록을 2인이 균등 분배한다고 가정":g==="duo"?"2인 파티의 개인 전리품 기록 (무두질은 균등 분배 가정)":"솔플 관측 기록")+" · 거래용 재료만 집계 (미분류 제외) · 처치 속도는 입력 가정 · 체력 미확보 · 경매장 수수료 제외 · 공식 한글명 "+data.mobs.filter(m=>koName(m)).length+"/"+data.mobs.length+"종";
     const t=el("table"),head=el("thead"),hr=el("tr");["몬스터 / 위치","레벨","표본","고가 재료","마리당 관측 기대값","1인당 기대 G/h","주요 재료"].forEach(x=>hr.append(el("th",x)));head.append(hr);t.append(head);const body=el("tbody");
     const pages=Math.max(1,Math.ceil(rows.length/40));page=Math.min(page,pages);
     for(const r of rows.slice((page-1)*40,page*40)){
-      const tr=el("tr"),first=el("td",undefined,"item");const link=el("a",r.m.name||"NPC #"+r.m.id);link.href="https://www.wowhead.com/forever/npc="+r.m.id;link.target="_blank";link.rel="noopener noreferrer";link.style.color="inherit";first.append(link,el("span","NPC #"+r.m.id+" · "+zoneName(r.m.map)+(r.m.xy?" · "+r.m.xy.join(", "):""),"sub"));tr.append(first,el("td",r.m.minLevel==null?"—":r.m.minLevel+"–"+(r.m.maxLevel??r.m.minLevel)),el("td",String(r.b.opened)),el("td",String(r.count)),el("td",fmtGold(r.value),"gold"),el("td",fmtGold(r.personal*k),"gold"));
+      const tr=el("tr"),first=el("td",undefined,"item");const korean=koName(r.m);const link=el("a",korean||r.m.name||"NPC #"+r.m.id);link.href="https://www.wowhead.com/forever/npc="+r.m.id;link.target="_blank";link.rel="noopener noreferrer";link.style.color="inherit";first.append(link);if(korean&&r.m.name&&korean!==r.m.name)first.append(el("span",r.m.name,"sub"));else if(!korean)first.append(el("span","공식 한국어 명칭 미확보","sub"));first.append(el("span","NPC #"+r.m.id+" · "+zoneName(r.m.map)+(r.m.xy?" · "+r.m.xy.join(", "):""),"sub"));tr.append(first,el("td",r.m.minLevel==null?"—":r.m.minLevel+"–"+(r.m.maxLevel??r.m.minLevel)),el("td",String(r.b.opened)),el("td",String(r.count)),el("td",fmtGold(r.value),"gold"),el("td",fmtGold(r.personal*k),"gold"));
       const drops=el("td",undefined,"item");const details=el("details"),summary=el("summary",r.parts.slice(0,2).map(p=>p.name).join(" · "));details.append(summary);for(const p of r.parts){details.append(el("div",p.name+" · "+(p.ch*100).toFixed(1)+"% · "+fmtGold(p.price)+" · "+p.stock+"개 · 평균 "+p.qty.toFixed(3)+"개/회 · "+p.kind,"sub"));}drops.append(details);tr.append(drops);body.append(tr);
     }t.append(body);result.replaceChildren(t);
     if(!rows.length)result.append(el("p","조건에 맞는 관측 데이터가 없습니다.","empty"));
     const pag=el("div",undefined,"pager"),prev=el("button","이전"),next=el("button","다음");prev.disabled=page<=1;next.disabled=page>=pages;prev.onclick=()=>{page--;draw()};next.onclick=()=>{page++;draw()};pag.append(prev,el("span",page+" / "+pages),next);result.append(pag);
   }
   for(const c of Object.values(controls).concat([group,skin,rare,order,zone]))c.addEventListener("input",()=>{page=1;draw()});
+  fetch("data/npc-names-ko.json?refresh="+Math.floor(Date.now()/60000),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.locale==="ko_KR"){npcNames=d.names||{};draw()}}).catch(()=>{});
   fetch("data/drops.json?refresh="+Math.floor(Date.now()/60000),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.json()}).then(d=>{data=d;const ids=[...new Set(data.mobs.map(m=>String(m.map??"unknown")))];ids.sort((a,b)=>zoneName(a==="unknown"?null:a).localeCompare(zoneName(b==="unknown"?null:b),"ko"));for(const id of ids)zone.append(new Option(zoneName(id==="unknown"?null:id),id));draw()}).catch(()=>{info.textContent="드랍 관측 데이터가 아직 배포되지 않았거나 연결에 실패했습니다."});
 };
