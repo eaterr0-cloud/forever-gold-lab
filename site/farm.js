@@ -13,12 +13,12 @@ window.renderFarm=function(container,market,el){
   const rare=el("input");rare.type="checkbox";rare.style.width="auto";const rl=el("label","고가 재료 2종 이상 ");rl.append(rare);form.append(rl);
   const order=el("select");order.append(new Option("마리당 기대 수익","value"),new Option("고가 재료 종류","count"),new Option("실측 표본","sample"));const ol=el("label","정렬");ol.append(order);form.append(ol);
   const info=el("p","데이터 연결 중"),result=el("div",undefined,"table-wrap");
-  const credits=el("p","");const a=el("a","Forever Drop Tables contributors");a.href="https://github.com/valcheffnet/DropTables";a.target="_blank";a.rel="noopener noreferrer";const l=el("a","CC BY-SA 4.0 · 전체 출처 및 라이선스");l.href="licenses/drop-data.txt";l.target="_blank";credits.append("드랍 데이터: ",a," · ",l,". 표본은 원본의 보정된 집계이며 던전 드랍률은 과대 추정될 수 있습니다.");
+  const credits=el("p","");const a=el("a","Forever Drop Tables contributors");a.href="https://github.com/valcheffnet/DropTables";a.target="_blank";a.rel="noopener noreferrer";const l=el("a","CC BY-SA 4.0 · 전체 출처 및 라이선스");l.href="licenses/drop-data.txt";l.target="_blank";credits.append("드랍 데이터: ",a," · ",l,". 표본은 원본의 보정된 집계이며 던전 드랍률은 과대 추정될 수 있습니다.");const eg=el("a","Efficient Games (EG Link), CC BY 4.0");eg.href="https://github.com/JIVESCORP/eg-link-output-wowf";eg.target="_blank";eg.rel="noopener noreferrer";credits.append(el("br"),"한국어 명칭: 블리자드 API 및 ",eg,"의 한국어 게임 서버 캐시에서 NPC ID별 명칭 추출. 게임 콘텐츠의 권리는 Blizzard에 있습니다.");
   panel.append(form,info,result,credits);container.replaceChildren(panel);
   if(!market){info.textContent="경매장 데이터를 먼저 불러와 주세요.";return}
   const priceMap=new Map(market.rows.map(r=>[r.id,r]));
   const fmtGold=n=>(n/10000).toFixed(2)+" G";
-  let data,page=1,npcNames={};
+  let data,page=1,npcNames={},npcSources={};
   const koName=m=>npcNames[String(m.id)]||null;
   function draw(){
     if(!data)return;
@@ -41,13 +41,13 @@ window.renderFarm=function(container,market,el){
     const t=el("table"),head=el("thead"),hr=el("tr");["몬스터 / 위치","레벨","표본","고가 재료","마리당 관측 기대값","1인당 기대 G/h","주요 재료"].forEach(x=>hr.append(el("th",x)));head.append(hr);t.append(head);const body=el("tbody");
     const pages=Math.max(1,Math.ceil(rows.length/40));page=Math.min(page,pages);
     for(const r of rows.slice((page-1)*40,page*40)){
-      const tr=el("tr"),first=el("td",undefined,"item");const korean=koName(r.m);const link=el("a",korean||r.m.name||"NPC #"+r.m.id);link.href="https://www.wowhead.com/forever/npc="+r.m.id;link.target="_blank";link.rel="noopener noreferrer";link.style.color="inherit";first.append(link);if(korean&&r.m.name&&korean!==r.m.name)first.append(el("span",r.m.name,"sub"));else if(!korean)first.append(el("span","공식 한국어 명칭 미확보","sub"));first.append(el("span","NPC #"+r.m.id+" · "+zoneName(r.m.map)+(r.m.xy?" · "+r.m.xy.join(", "):""),"sub"));tr.append(first,el("td",r.m.minLevel==null?"—":r.m.minLevel+"–"+(r.m.maxLevel??r.m.minLevel)),el("td",String(r.b.opened)),el("td",String(r.count)),el("td",fmtGold(r.value),"gold"),el("td",fmtGold(r.personal*k),"gold"));
+      const tr=el("tr"),first=el("td",undefined,"item");const korean=koName(r.m);const link=el("a",korean||r.m.name||"NPC #"+r.m.id);link.href="https://www.wowhead.com/forever/npc="+r.m.id;link.target="_blank";link.rel="noopener noreferrer";link.style.color="inherit";first.append(link);if(korean&&r.m.name&&korean!==r.m.name)first.append(el("span",r.m.name,"sub"));if(korean){link.title=npcSources[String(r.m.id)]?.type==="eg-link-koKR"?"한국어 게임 서버 캐시 관측 (EG Link)":"블리자드 공식 API";}if(!korean)first.append(el("span","공식 한국어 명칭 미확보","sub"));first.append(el("span","NPC #"+r.m.id+" · "+zoneName(r.m.map)+(r.m.xy?" · "+r.m.xy.join(", "):""),"sub"));tr.append(first,el("td",r.m.minLevel==null?"—":r.m.minLevel+"–"+(r.m.maxLevel??r.m.minLevel)),el("td",String(r.b.opened)),el("td",String(r.count)),el("td",fmtGold(r.value),"gold"),el("td",fmtGold(r.personal*k),"gold"));
       const drops=el("td",undefined,"item");const details=el("details"),summary=el("summary",r.parts.slice(0,2).map(p=>p.name).join(" · "));details.append(summary);for(const p of r.parts){details.append(el("div",p.name+" · "+(p.ch*100).toFixed(1)+"% · "+fmtGold(p.price)+" · "+p.stock+"개 · 평균 "+p.qty.toFixed(3)+"개/회 · "+p.kind,"sub"));}drops.append(details);tr.append(drops);body.append(tr);
     }t.append(body);result.replaceChildren(t);
     if(!rows.length)result.append(el("p","조건에 맞는 관측 데이터가 없습니다.","empty"));
     const pag=el("div",undefined,"pager"),prev=el("button","이전"),next=el("button","다음");prev.disabled=page<=1;next.disabled=page>=pages;prev.onclick=()=>{page--;draw()};next.onclick=()=>{page++;draw()};pag.append(prev,el("span",page+" / "+pages),next);result.append(pag);
   }
   for(const c of Object.values(controls).concat([group,skin,rare,order,zone]))c.addEventListener("input",()=>{page=1;draw()});
-  fetch("data/npc-names-ko.json?refresh="+Math.floor(Date.now()/60000),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.locale==="ko_KR"){npcNames=d.names||{};draw()}}).catch(()=>{});
+  fetch("data/npc-names-ko.json?refresh="+Math.floor(Date.now()/60000),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.locale==="ko_KR"){npcNames=d.names||{};npcSources=d.sources||{};draw()}}).catch(()=>{});
   fetch("data/drops.json?refresh="+Math.floor(Date.now()/60000),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.json()}).then(d=>{data=d;const ids=[...new Set(data.mobs.map(m=>String(m.map??"unknown")))];ids.sort((a,b)=>zoneName(a==="unknown"?null:a).localeCompare(zoneName(b==="unknown"?null:b),"ko"));for(const id of ids)zone.append(new Option(zoneName(id==="unknown"?null:id),id));draw()}).catch(()=>{info.textContent="드랍 관측 데이터가 아직 배포되지 않았거나 연결에 실패했습니다."});
 };
