@@ -121,12 +121,17 @@ function renderFarmRegions(container,rows,options){
       box.append(el("p","관측 좌표 "+p.x+", "+p.y+" · "+(p.weight===null?"대표 좌표만 확보":"보정 관측량 "+number.format(p.weight)),"sub"));
       box.append(metrics(fields.map(([label,key])=>[label,{value:Number.isFinite(a[key])?a[key]:null,known:Number.isFinite(a[key])?1:0,total:1}])));
       const loot=[...a.lootPlan].sort((a,b)=>(b.expected??0)-(a.expected??0));
-      const preview=loot.slice(0,3).map(x=>x.name).join(" · ");
+      const preview=loot.filter(item=>!item.notice).slice(0,3).map(x=>x.name).join(" · ");
       box.append(el("p",preview||"가격 확인된 전리품 없음","region-loot"));
       if(loot.length){
         const detail=el("details");detail.append(el("summary","드랍 정보 "+loot.length+"종"));
         for(const item of loot){
           const line=el("div",undefined,"region-drop");
+          if(item.notice){
+            line.append(el("strong",item.name+" · "+item.notice));
+            detail.append(line);
+            continue;
+          }
           line.append(el("strong",item.name+" · "+dropObservation(item)),el("span","평균 "+item.qty.toFixed(4)+"개/마리(1인) · "+item.kind+" · 경매장 "+fmtGold(item.auction)+" · 상점 "+fmtGold(item.vendor)+" · "+(item.included!==false?(item.channel||(item.marketExcluded?"반영 가능한 판매가 없음":"가격 미확인"))+" 기대 "+fmtRevenue(item.expected):"추천 수익 제외")+(item.included!==false&&item.marketExcluded?" · 표본 부족으로 경매장 수익 제외":""),"sub"));detail.append(line);
         }
         box.append(detail);
