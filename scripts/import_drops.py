@@ -29,7 +29,12 @@ def loot(buckets):
     for key,(drops,qty) in items.items():
         if drops<=0 or drops>opened or qty<drops: continue
         rows.append([int(key),round(factor*drops/opened,6),round(factor*qty/opened,6),drops])
-    return {"kills":kills,"opened":opened,"items":rows}
+    # The upstream money record uses total copper over opened corpses.
+    # A missing money record is unknown, not proof of zero coins.
+    money=[b.get("money") for b in buckets if count(b,"opened")>0]
+    money_complete=bool(money) and all(isinstance(m,dict) and type(m.get("copper")) is int and m["copper"]>=0 for m in money)
+    copper=round(factor*sum(m["copper"] for m in money)/opened,6) if money_complete else None
+    return {"kills":kills,"opened":opened,"items":rows,"money_per_kill_copper":copper}
 
 def skin(d):
     n=count(d,"skinned")
