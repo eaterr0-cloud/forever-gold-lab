@@ -1,0 +1,77 @@
+"""Transform openly licensed Forever Drop Tables observations. No addon code is reused."""
+import json
+from pathlib import Path
+from datetime import datetime, timezone
+import urllib.request
+from collections import defaultdict
+
+URL="https://raw.githubusercontent.com/valcheffnet/DropTables/main/data/shared.json"
+OUT=Path("site/data/drops.json")
+MIN=20
+
+def count(v,k):
+    n=v.get(k,0)
+    return n if isinstance(n,(int,float)) and n>=0 else 0
+
+def loot(buckets):
+    kills=sum(count(b,"kills") for b in buckets)
+    opened=sum(count(b,"opened") for b in buckets)
+    lootable=sum(count(b,"lootable") for b in buckets)
+    if kills<MIN or opened<MIN or not lootable: return None
+    items=defaultdict(lambda:[0,0])
+    for b in buckets:
+        for key,v in b.get("items",{}).items():
+            if not key.isdigit(): continue
+            items[key][0]+=count(v,"drops")
+            items[key][1]+=count(v,"qty")
+    rows=[]
+    factor=min(1,lootable/kills)
+    for key,(drops,qty) in items.items():
+        if drops<=0 or drops>opened or qty<drops: continue
+        rows.append([int(key),round(factor*drops/opened,6),round(factor*qty/opened,6),drops])
+    return {"kills":kills,"opened":opened,"items":rows}
+
+def skin(d):
+    n=count(d,"skinned")
+    if n<MIN:return None
+    rows=[]
+    for k,v in d.get("items",{}).items():
+        drops=count(v,"drops");qty=count(v,"qty")
+        if k.isdigit() and 0<drops<=n and qty>=drops:
+            rows.append([int(k),round(drops/n,6),round(qty/n,6),drops])
+    return {"opened":n,"items":rows}
+
+def main():
+    req=urllib.request.Request(URL,headers={"User-Agent":"ForeverGoldLab/1.0"})
+    with urllib.request.urlopen(req,timeout=60) as r:
+        raw=r.read(30*1024*1024)
+    d=json.loads(raw)
+    if not isinstance(d.get("mobs"),dict):raise ValueError("Unexpected drop schema")
+    if "CC BY-SA" not in str(d.get("license","")):raise ValueError("Upstream license must be checked")
+    mobs=[]
+    for k,m in d["mobs"].items():
+        if not k.isdigit():continue
+        buckets=m.get("buckets",{})
+        solo=loot([buckets.get("1",{})])
+        duo=loot([buckets.get("2",{})])
+        skins=skin(m.get("skins",{}))
+        if not any([solo,duo,skins]):continue
+        maps=m.get("maps",{})
+        mapid=max(maps,key=maps.get) if maps else None
+        spots=m.get("spots",{}).get(str(mapid),{})
+        xy=None
+        if isinstance(spots,dict) and spots:
+            cell=int(max(spots,key=spots.get))
+            if 0<=cell<2500:xy=[round((cell//50+.5)*2,1),round((cell%50+.5)*2,1)]
+        mobs.append({"id":int(k),"name":m.get("name"),"minLevel":m.get("minLevel"),"maxLevel":m.get("maxLevel"),"map":mapid,"xy":xy,"solo":solo,"duo":duo,"skin":skins})
+    if len(mobs)<100:raise ValueError("Unexpectedly small observation dataset")
+    out={"source":"Forever Drop Tables contributors","source_url":"https://github.com/valcheffnet/DropTables","license":"CC BY-SA 4.0","license_url":"https://creativecommons.org/licenses/by-sa/4.0/","built":d.get("built"),"fetched_at":datetime.now(timezone.utc).isoformat(),"min_opened":MIN,"mobs":mobs}
+    OUT.parent.mkdir(parents=True,exist_ok=True)
+    tmp=OUT.with_suffix(".tmp")
+    tmp.write_text(json.dumps(out,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+    tmp.replace(OUT)
+    print("Drop observations:",len(mobs),"mobs;",sum(bool(m["solo"]) for m in mobs),"solo;",sum(bool(m["duo"]) for m in mobs),"duo;",sum(bool(m["skin"]) for m in mobs),"skinning")
+
+if __name__=="__main__":
+    assert loot([{"kills":100,"opened":80,"lootable":80,"items":{"1":{"drops":20,"qty":40}}}])["items"][0]==[1,.2,.4,20]
+    main()
