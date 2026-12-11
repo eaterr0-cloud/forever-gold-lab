@@ -4,7 +4,7 @@
 function farmLootValue(quantity,auction,vendor,mode,skin=false){
   const valid=v=>Number.isFinite(v)&&v>=0;
   const a=valid(auction)?auction:null,v=valid(vendor)?vendor:null;
-  const share=mode==="estimate"||mode==="duo"&&skin?0.5:1;
+  const share=mode==="estimate5"?0.2:mode==="estimate"||mode==="duo"&&skin?0.5:1;
   const qty=quantity*share;
   const channel=a!==null&&(v===null||a>v)?"경매장":v!==null?"상점":null;
   return {qty,auction:a===null?null:a*qty,vendor:v===null?null:v*qty,mixed:channel===null?null:Math.max(a??0,v??0)*qty,channel};
