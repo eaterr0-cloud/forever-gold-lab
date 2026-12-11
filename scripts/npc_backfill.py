@@ -9,15 +9,42 @@ from npc_names import read, save, OUT, DROPS
 
 BASE="https://raw.githubusercontent.com/JIVESCORP/eg-link-output-wowf/main/data/"
 SOURCE="https://github.com/JIVESCORP/eg-link-output-wowf"
+CLASSIC_SOURCE="https://github.com/shagu/pfQuest"
+CLASSIC_REVISION="104f35678ca39ab1fb78b655f815cc7016f5e0c8"
+CLASSIC_TYPE="pfquest-classic-koKR"
 MAX_BUILDS=36
 MAX_BYTES=20*1024*1024
 
-def fetch(path):
-    request=urllib.request.Request(BASE+path,headers={"User-Agent":"ForeverGoldLab/1.0"})
+def fetch_text(url):
+    request=urllib.request.Request(url,headers={"User-Agent":"ForeverGoldLab/1.0"})
     with urllib.request.urlopen(request,timeout=20) as response:
         body=response.read(MAX_BYTES+1)
     if len(body)>MAX_BYTES:raise ValueError("Dataset exceeds bound")
-    return json.loads(body)
+    return body.decode("utf-8")
+
+def fetch(path):
+    return json.loads(fetch_text(BASE+path))
+
+def classic_names(mobs,names,sources):
+    base=f"https://raw.githubusercontent.com/shagu/pfQuest/{CLASSIC_REVISION}/db/"
+    pattern=r'^\s*\[(\d+)\]\s*=\s*"([^"]+)",?\s*$'
+    english=dict(re.findall(pattern,fetch_text(base+"enUS/units.lua"),re.M))
+    korean=dict(re.findall(pattern,fetch_text(base+"koKR/units.lua"),re.M))
+    if not english or not korean:
+        raise ValueError("Unexpected pfQuest NPC lookup")
+    added=0
+    for mob in mobs:
+        key=str(mob["id"])
+        name=korean.get(key,"")
+        original=mob.get("name")
+        if key in names or not original or not re.search(r"[가-힣]",name):
+            continue
+        if original.casefold()!=english.get(key,"").casefold():
+            continue
+        names[key]=name
+        sources[key]={"type":CLASSIC_TYPE}
+        added+=1
+    return added
 
 def main():
     mobs=read(DROPS,{})["mobs"]
@@ -31,25 +58,33 @@ def main():
     builds=index["products"]["wowf"]
     candidates=sorted([b for b,v in builds.items() if re.fullmatch(r"1\.60\.\d+\.\d+",b) and "creature_details.koKR" in v],key=lambda b:tuple(map(int,b.split("."))),reverse=True)
     errors=[]; scanned=[]
+    pending={i for i in ids if i not in names or sources.get(i,{}).get("type")==CLASSIC_TYPE}
     for build in candidates[:MAX_BUILDS]:
-        if ids.issubset(names):break
+        if not pending:break
         try:
             data=fetch(f"wowf/{build}/creature_details.koKR.json")
             rows=data["creatures"]
             if not isinstance(rows,dict):raise ValueError("Unexpected creature details")
             scanned.append(build)
             added=0
-            for i in ids-names.keys():
+            resolved=[]
+            for i in pending:
                 name=(rows.get(i) or {}).get("name")
                 if not isinstance(name,str) or not re.search(r"[가-힣]",name):continue
                 names[i]=name
                 sources[i]={"type":"eg-link-koKR","build":build}
                 added+=1
+                resolved.append(i)
+            pending.difference_update(resolved)
             print(build,"added",added,"coverage",len(ids & names.keys()),flush=True)
         except (OSError,ValueError,KeyError,TypeError) as e:
             errors.append({"build":build,"error":type(e).__name__})
     if not scanned and not ids.issubset(names):raise RuntimeError("No Korean server-cache dataset available")
-    save(OUT,{**prev,"source":"Blizzard API and EG Link Korean server-cache observations","locale":"ko_KR","namespace":"static-forever-kr","updated_at":datetime.now(timezone.utc).isoformat(),"names":names,"sources":sources,"fallback":{"source":SOURCE,"license":"CC BY 4.0","builds":scanned,"attribution":"Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0. Extracted NPC names by ID; Blizzard game content is included for reference."}})
+    try:
+        print("Classic matching names added:",classic_names(mobs,names,sources),flush=True)
+    except (OSError,ValueError) as e:
+        errors.append({"source":"pfQuest","error":type(e).__name__})
+    save(OUT,{**prev,"classic":{"source":CLASSIC_SOURCE,"revision":CLASSIC_REVISION,"license":"MIT","notice":"licenses/pfquest-MIT.txt"},"source":"Blizzard API and EG Link Korean server-cache observations","locale":"ko_KR","namespace":"static-forever-kr","updated_at":datetime.now(timezone.utc).isoformat(),"names":names,"sources":sources,"fallback":{"source":SOURCE,"license":"CC BY 4.0","builds":scanned,"attribution":"Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0. Extracted NPC names by ID; Blizzard game content is included for reference."}})
     print(json.dumps({"total":len(ids),"before":before,"after":len(ids & names.keys()),"unresolved":len(ids-names.keys()),"added":len(ids & names.keys())-before,"errors":errors},ensure_ascii=False),flush=True)
 
 if __name__=="__main__":main()
