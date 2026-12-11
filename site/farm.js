@@ -29,7 +29,9 @@ window.renderFarm=function(container,market,el,recommend=false,dungeonView=false
   const classicLicense=el("a","라이선스");classicLicense.href="licenses/classic-drops-GPL-3.0.txt";
   credits.append(el("br"),"클래식 1.12 참고값: ",classicCredit," · ",classicLicense,". 필드 위치가 확인된 몬스터의 포에버 루팅이 20회 미만일 때만 일반 전리품을 보완합니다. 수량 데이터가 없어 드랍당 1개로 가정하며, 직접 동전과 무두질에는 포에버 관측값을 사용합니다.");
   credits.append(el("br"),"드랍 분류는 관측 자료 기준입니다. 장비·가방·제조법의 3개 이상 필드 지역 관측은 월드 드랍 후보로, 충분한 표본에서 처치당 5% 이하인 아이템은 희귀 드랍으로 표시합니다. 반복 관측이 부족한 장비·가방·제조법도 획득 가능으로만 표시합니다.");
-  let regionView=recommend,activeRegion=null,revenueUnit=window.farmRevenueUnit==="kill"?"kill":"hour";
+  const enableRegionRecommendations=false;
+  const showRegionControls=recommend&&enableRegionRecommendations;
+  let regionView=showRegionControls,activeRegion=null,revenueUnit=window.farmRevenueUnit==="kill"?"kill":"hour";
   const units=el("div",undefined,"farm-unit-switch");
   const hourButton=el("button","시간당 수익"),killButton=el("button","마리당 수익");
   for(const b of [hourButton,killButton])b.type="button";
@@ -40,7 +42,7 @@ window.renderFarm=function(container,market,el,recommend=false,dungeonView=false
   const vendorPreset=el("button","상점 판매 앵벌");
   const coverage=el("p","드랍·체력 데이터 확인 중","sub");
   const recNote=el("p","혼합 판매: 아이템별로 반영 기준을 충족한 경매장 최저가와 상점가를 비교해 높은 값을 적용하고 동전을 합산합니다. 월드·희귀 드랍은 수익에서 제외합니다. 미확인 가격과 판매 지연에 주의하세요. 수수료 차감 전 기대 매출입니다.","sub");
-  if(recommend)presets.append(regionToggle,mobToggle);
+  if(showRegionControls)presets.append(regionToggle,mobToggle);
   presets.append(presetLabel,rarePreset,vendorPreset,resetPreset);
   if(dungeonView){
     const choice=el("label","던전");choice.append(dungeonSelect);
@@ -265,7 +267,7 @@ window.renderFarm=function(container,market,el,recommend=false,dungeonView=false
   mobToggle.onclick=()=>{regionView=false;page=1;draw();};
   rarePreset.onclick=()=>{regionView=false;applyPreset({minPrice:1,maxStock:100},{rare:true,order:"count"});};
   vendorPreset.onclick=()=>{regionView=false;applyPreset({},{order:"vendor"});};
-  resetPreset.onclick=()=>{regionView=recommend;recommend?applyPreset({level:45,maxLevel:60,sample:5},{rank:"all",group:"solo",order:"mixed",field:true}):applyPreset({},{});};
+  resetPreset.onclick=()=>{regionView=showRegionControls;recommend?applyPreset({level:45,maxLevel:60,sample:5},{rank:"all",group:"solo",order:"mixed",field:true}):applyPreset({},{});};
   if(recommend)applyPreset({level:45,maxLevel:60,sample:5},{rank:"all",group:"solo",order:"mixed",field:true});
   for(const c of Object.values(controls).concat([group,skin,rare,order,zone,rank,fieldOnly]))c.addEventListener("input",()=>{if(c===zone)activeRegion=null;page=1;draw()});
   if(dungeonView){
