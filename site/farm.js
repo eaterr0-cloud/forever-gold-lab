@@ -18,7 +18,12 @@ window.renderFarm=function(container,market,el,recommend=false,dungeonView=false
   const dungeonPlans=window.farmDungeonPlans||(window.farmDungeonPlans=new Map());
   const skin=el("input");skin.type="checkbox";skin.style.width="auto";const sl=el("label","무두질 포함 (매번 가능하다고 가정) ");sl.append(skin);form.append(sl);
   const rare=el("input");rare.type="checkbox";rare.style.width="auto";const rl=el("label","가격·물량 조건 충족 재료 2종 이상 ");rl.append(rare);form.append(rl);
-  const order=el("select");order.append(new Option("경매장 기대 수익","value"),new Option("혼합 판매 기대 수익","mixed"),new Option("혼합 수익 / 체력 1,000","mixedhp"),new Option("상점 판매 기대 수익","vendor"),new Option("직접 드랍 동전순","coin"),new Option("상점 수익 / 체력 1,000","vendorhp"),new Option("체력 1,000당 기대 수익","hpvalue"),new Option("낮은 체력순","lowhp"),new Option("고가 재료 종류","count"),new Option("실측 표본","sample"));const ol=el("label","정렬");ol.append(order);form.append(ol);
+  const order=el("select");
+  order.append(new Option("경매장 기대 수익","value"),new Option(recommend?"총 기대 수익":"혼합 판매 기대 수익","mixed"));
+  if(!recommend)order.append(new Option("혼합 수익 / 체력 1,000","mixedhp"));
+  order.append(new Option("상점 판매 기대 수익","vendor"),new Option("직접 드랍 동전순","coin"));
+  if(!recommend)order.append(new Option("상점 수익 / 체력 1,000","vendorhp"),new Option("체력 1,000당 기대 수익","hpvalue"),new Option("낮은 체력순","lowhp"),new Option("고가 재료 종류","count"),new Option("실측 표본","sample"));
+  const ol=el("label","정렬");ol.append(order);form.append(ol);
   const fieldOnly=el("input");fieldOnly.type="checkbox";fieldOnly.style.width="auto";const fl=el("label","확인된 필드 지역만 ");fl.append(fieldOnly);form.append(fl);
   const info=el("p","데이터 연결 중"),result=el("div",undefined,"table-wrap farm-results");
   const credits=el("p","");const a=el("a","Forever Drop Tables contributors");a.href="https://github.com/valcheffnet/DropTables";a.target="_blank";a.rel="noopener noreferrer";const l=el("a","CC BY-SA 4.0 · 전체 출처 및 라이선스");l.href="licenses/drop-data.txt";l.target="_blank";credits.append("드랍 데이터: ",a," · ",l,". 표본은 원본의 보정된 집계이며 던전 드랍률은 과대 추정될 수 있습니다.");const eg=el("a","Efficient Games (EG Link), CC BY 4.0");eg.href="https://github.com/JIVESCORP/eg-link-output-wowf";eg.target="_blank";eg.rel="noopener noreferrer";credits.append(el("br"),"한국어 명칭: ID별 포에버 DB 대조, 블리자드 API 및 ",eg,"의 한국어 게임 서버 캐시 및 전투 기록의 NPC ID별 명칭·등급·체력 범위. 체력당 수익은 처치 속도, 방어력, 이동 및 재생성을 반영하지 않습니다. 게임 콘텐츠의 권리는 Blizzard에 있습니다. 상점 판매가는 블리자드 API sell_price를 사용합니다. 직접 동전은 Forever Drop Tables의 포에버 루팅 기록입니다. 마리당 평균은 동전이 없는 처치까지 반영하며, 관측 범위는 동전이 나온 기록만 집계합니다.");
@@ -41,7 +46,7 @@ window.renderFarm=function(container,market,el,recommend=false,dungeonView=false
   const resetPreset=el("button","조건 초기화");
   const vendorPreset=el("button","상점 판매 앵벌");
   const coverage=el("p","드랍·체력 데이터 확인 중","sub");
-  const recNote=el("p","혼합 판매: 아이템별로 반영 기준을 충족한 경매장 최저가와 상점가를 비교해 높은 값을 적용하고 동전을 합산합니다. 월드·희귀 드랍은 수익에서 제외합니다. 미확인 가격과 판매 지연에 주의하세요. 수수료 차감 전 기대 매출입니다.","sub");
+  const recNote=el("p","총 기대 수익은 아이템별로 반영 기준을 충족한 경매장 최저가와 상점가 중 높은 쪽을 한 번만 적용하고 직접 드랍 동전을 더한 금액입니다. 월드·희귀 드랍은 수익에서 제외합니다. 미확인 가격과 판매 지연에 주의하세요. 수수료 차감 전 기대 매출입니다.","sub");
   if(showRegionControls)presets.append(regionToggle,mobToggle);
   presets.append(presetLabel,rarePreset,vendorPreset,resetPreset);
   if(dungeonView){
@@ -146,7 +151,7 @@ window.renderFarm=function(container,market,el,recommend=false,dungeonView=false
       const bounds=range?" · 나온 경우 "+range.map(n=>currency(n*share)).join("~"):"";
       return avg+sample+bounds;
     }
-    const coinMode=!regionView&&order.value==="coin";const vendorMode=!regionView&&["vendor","vendorhp"].includes(order.value),mixedMode=regionView||["mixed","mixedhp"].includes(order.value);const showMixed=mixedMode||(recommend&&!vendorMode);recNote.hidden=!showMixed;
+    const coinMode=!regionView&&order.value==="coin";const vendorMode=!regionView&&["vendor","vendorhp"].includes(order.value),mixedMode=regionView||["mixed","mixedhp"].includes(order.value);const showMixed=mixedMode&&!recommend;recNote.hidden=!(recommend||showMixed);
     const alternatives={one:0,uncapped:0,stock500:0};
     const candidates=dungeon?dungeon.mobs.map(id=>mobsById.get(id)||{id}):data.mobs;
     for(const m of candidates){
@@ -232,7 +237,13 @@ window.renderFarm=function(container,market,el,recommend=false,dungeonView=false
     const t=el("table",undefined,"farm-table"),head=el("thead"),hr=el("tr");["몬스터 / 위치","레벨 / 등급","관측 체력","표본","고가 재료","경매장 "+unit,"상점 "+unit,"직접 동전 "+unit,...(showMixed?["혼합 "+unit]:[]),"주요 전리품"].forEach(x=>hr.append(el("th",x)));head.append(hr);t.append(head);const body=el("tbody");
     const pageSize=10;const pages=Math.max(1,Math.ceil(rows.length/pageSize));page=Math.min(page,pages);
     for(const r of rows.slice((page-1)*pageSize,page*pageSize)){
-      const tr=el("tr"),first=el("td",undefined,"item");const korean=koName(r.m);const link=el("a",korean||r.m.name||"NPC #"+r.m.id);link.href="https://www.wowhead.com/forever/npc="+r.m.id;link.target="_blank";link.rel="noopener noreferrer";link.style.color="inherit";first.append(link);if(korean&&r.m.name&&korean!==r.m.name)first.append(el("span",r.m.name,"sub"));if(korean){const source=npcSources[String(r.m.id)]?.type;link.title=source==="eg-link-koKR"?"한국어 게임 서버 캐시 관측 (EG Link)":source==="forever-db-reference"?"포에버 DB에서 NPC ID 대조":"블리자드 공식 API";}if(!korean)first.append(el("span","한국어 명칭 미확인","sub"));first.append(el("span","NPC #"+r.m.id+" · "+zoneName(r.m.map)+(r.m.xy?" · "+r.m.xy.join(", "):""),"sub"));const levelCell=el("td",r.m.minLevel==null?"—":r.m.minLevel+"–"+(r.m.maxLevel??r.m.minLevel));levelCell.append(el("span",rankNames[r.rnk]||"등급 미확인","sub"));const hpCell=el("td",r.hp?number.format(r.hp.min)+(r.hp.max!==r.hp.min?"–"+number.format(r.hp.max):""):"—");if(r.hp)hpCell.title=r.hp.levels;tr.append(first,levelCell,hpCell,el("td",String(r.b.opened)+(r.b.opened<20?" ⚠":"")),el("td",String(r.count)),el("td",fmtRevenue(r.personal),"gold"));const vs=el("td",fmtRevenue(r.vendorPersonal),"gold");vs.append(el("span",r.vendorKnown+"종 확인 · "+r.vendorMissing+"종 미확인","sub"));const coins=el("td",fmtRevenue(r.coinPersonal));coins.append(el("span",coinDetails(r),"sub"));tr.append(vs,coins);if(showMixed)tr.append(el("td",fmtRevenue(r.mixedPersonal),"gold"));
+      const tr=el("tr"),first=el("td",undefined,"item");const korean=koName(r.m);const link=el("a",korean||r.m.name||"NPC #"+r.m.id);link.href="https://www.wowhead.com/forever/npc="+r.m.id;link.target="_blank";link.rel="noopener noreferrer";link.style.color="inherit";first.append(link);
+      if(recommend){
+        const total=el("div",undefined,"farm-total");
+        total.append(el("span","총 기대 수익","sub"),el("strong",fmtRevenue(r.mixedPersonal),"gold"));
+        first.append(total);
+      }
+      if(korean&&r.m.name&&korean!==r.m.name)first.append(el("span",r.m.name,"sub"));if(korean){const source=npcSources[String(r.m.id)]?.type;link.title=source==="eg-link-koKR"?"한국어 게임 서버 캐시 관측 (EG Link)":source==="forever-db-reference"?"포에버 DB에서 NPC ID 대조":"블리자드 공식 API";}if(!korean)first.append(el("span","한국어 명칭 미확인","sub"));first.append(el("span","NPC #"+r.m.id+" · "+zoneName(r.m.map)+(r.m.xy?" · "+r.m.xy.join(", "):""),"sub"));const levelCell=el("td",r.m.minLevel==null?"—":r.m.minLevel+"–"+(r.m.maxLevel??r.m.minLevel));levelCell.append(el("span",rankNames[r.rnk]||"등급 미확인","sub"));const hpCell=el("td",r.hp?number.format(r.hp.min)+(r.hp.max!==r.hp.min?"–"+number.format(r.hp.max):""):"—");if(r.hp)hpCell.title=r.hp.levels;tr.append(first,levelCell,hpCell,el("td",String(r.b.opened)+(r.b.opened<20?" ⚠":"")),el("td",String(r.count)),el("td",fmtRevenue(r.personal),"gold"));const vs=el("td",fmtRevenue(r.vendorPersonal),"gold");vs.append(el("span",r.vendorKnown+"종 확인 · "+r.vendorMissing+"종 미확인","sub"));const coins=el("td",fmtRevenue(r.coinPersonal));coins.append(el("span",coinDetails(r),"sub"));tr.append(vs,coins);if(showMixed)tr.append(el("td",fmtRevenue(r.mixedPersonal),"gold"));
       const drops=el("td",undefined,"item");const details=el("details"),loot=[...r.lootPlan].sort((a,b)=>(b.expected??0)-(a.expected??0));details.append(el("summary",loot.slice(0,2).map(p=>p.name).join(" · ")||"전리품 없음"));for(const p of loot){if(p.notice){details.append(el("div",p.name+" · "+p.notice,"sub"));continue;}details.append(el("div",p.name+" · "+dropObservation(p)+(p.classic?" · 계산 평균 ":" · 관측 기반 평균 ")+p.qty.toFixed(4)+"개/마리(1인) · 경매장 "+fmtGold(p.auction)+" · 상점 "+fmtGold(p.vendor)+" · "+(p.channel||(p.marketExcluded?"반영 가능한 판매가 없음":"가격 미확인"))+" 기대 "+fmtRevenue(p.expected)+(p.marketExcluded?" · 표본 부족으로 경매장 수익 제외":"")+" · "+p.kind,"sub"));}drops.append(details);const reference=everlootDetails(r);if(reference)drops.append(reference);tr.append(drops);Array.from(tr.children).forEach((cell,i)=>cell.setAttribute("data-label",hr.children[i].textContent));body.append(tr);
     }t.append(body);result.replaceChildren(t);
     if(!rows.length){
@@ -265,7 +276,7 @@ window.renderFarm=function(container,market,el,recommend=false,dungeonView=false
   hourButton.onclick=()=>setRevenueUnit("hour");killButton.onclick=()=>setRevenueUnit("kill");
   regionToggle.onclick=()=>{regionView=true;order.value="mixed";page=1;draw();};
   mobToggle.onclick=()=>{regionView=false;page=1;draw();};
-  rarePreset.onclick=()=>{regionView=false;applyPreset({minPrice:1,maxStock:100},{rare:true,order:"count"});};
+  rarePreset.onclick=()=>{regionView=false;applyPreset({minPrice:1,maxStock:100},{rare:true,order:recommend?"mixed":"count"});};
   vendorPreset.onclick=()=>{regionView=false;applyPreset({},{order:"vendor"});};
   resetPreset.onclick=()=>{regionView=showRegionControls;recommend?applyPreset({level:45,maxLevel:60,sample:5},{rank:"all",group:"solo",order:"mixed",field:true}):applyPreset({},{});};
   if(recommend)applyPreset({level:45,maxLevel:60,sample:5},{rank:"all",group:"solo",order:"mixed",field:true});

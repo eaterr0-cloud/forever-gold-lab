@@ -10,6 +10,8 @@
 .farm-table th{font-size:11px;line-height:1.4}
 .farm-table td.item{min-width:0}
 .farm-table .sub{font-size:10px;line-height:1.4}
+.farm-total{margin:5px 0}
+.farm-total strong{font-size:15px;font-variant-numeric:tabular-nums}
 .farm-table th:nth-child(1){width:19%}
 .farm-table th:nth-child(2){width:8%}
 .farm-table th:nth-child(3){width:9%}
