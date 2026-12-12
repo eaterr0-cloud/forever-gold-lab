@@ -25,25 +25,55 @@ def fetch_text(url):
 def fetch(path):
     return json.loads(fetch_text(BASE+path))
 
-def classic_names(mobs,names,sources):
+def pfquest_units(text):
+    pattern=r"""^\s*\[(\d+)\]\s*=\s*"((?:[^"\\\r\n]|\\["'\\])*)",?\s*$"""
+    return {
+        key:re.sub(r"""\\(["'\\])""",r"\1",name)
+        for key,name in re.findall(pattern,text,re.M)
+    }
+
+def classic_names(mobs,names,sources,english_builds,errors):
     base=f"https://raw.githubusercontent.com/shagu/pfQuest/{CLASSIC_REVISION}/db/"
-    pattern=r'^\s*\[(\d+)\]\s*=\s*"([^"]+)",?\s*$'
-    english=dict(re.findall(pattern,fetch_text(base+"enUS/units.lua"),re.M))
-    korean=dict(re.findall(pattern,fetch_text(base+"koKR/units.lua"),re.M))
+    english=pfquest_units(fetch_text(base+"enUS/units.lua"))
+    korean=pfquest_units(fetch_text(base+"koKR/units.lua"))
     if not english or not korean:
         raise ValueError("Unexpected pfQuest NPC lookup")
     added=0
+    missing_english={}
     for mob in mobs:
         key=str(mob["id"])
         name=korean.get(key,"")
         original=mob.get("name")
-        if key in names or not original or not re.search(r"[가-힣]",name):
+        if key in names or key not in english or not re.search(r"[가-힣]",name):
             continue
-        if original.casefold()!=english.get(key,"").casefold():
+        if not original:
+            missing_english[key]=name
+            continue
+        if original.casefold()!=english[key].casefold():
             continue
         names[key]=name
         sources[key]={"type":CLASSIC_TYPE}
         added+=1
+    for build in english_builds:
+        if not missing_english:
+            break
+        try:
+            rows=fetch(f"wowf/{build}/creature_details.enUS.json")["creatures"]
+            if not isinstance(rows,dict):
+                raise ValueError("Unexpected creature details")
+        except (OSError,ValueError,KeyError,TypeError) as e:
+            errors.append({"build":build,"locale":"enUS","error":type(e).__name__})
+            continue
+        for key in missing_english.keys() & rows.keys():
+            original=(rows[key] or {}).get("name")
+            if not isinstance(original,str) or not original:
+                continue
+            name=missing_english.pop(key)
+            if original.casefold()!=english[key].casefold():
+                continue
+            names[key]=name
+            sources[key]={"type":CLASSIC_TYPE,"english_build":build}
+            added+=1
     return added
 
 def main():
@@ -81,7 +111,8 @@ def main():
             errors.append({"build":build,"error":type(e).__name__})
     if not scanned and not ids.issubset(names):raise RuntimeError("No Korean server-cache dataset available")
     try:
-        print("Classic matching names added:",classic_names(mobs,names,sources),flush=True)
+        english_builds=[build for build in scanned if "creature_details.enUS" in builds[build]]
+        print("Classic matching names added:",classic_names(mobs,names,sources,english_builds,errors),flush=True)
     except (OSError,ValueError) as e:
         errors.append({"source":"pfQuest","error":type(e).__name__})
     save(OUT,{**prev,"classic":{"source":CLASSIC_SOURCE,"revision":CLASSIC_REVISION,"license":"MIT","notice":"licenses/pfquest-MIT.txt"},"source":"Blizzard API and EG Link Korean server-cache observations","locale":"ko_KR","namespace":"static-forever-kr","updated_at":datetime.now(timezone.utc).isoformat(),"names":names,"sources":sources,"fallback":{"source":SOURCE,"license":"CC BY 4.0","builds":scanned,"attribution":"Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0. Extracted NPC names by ID; Blizzard game content is included for reference."}})
