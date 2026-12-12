@@ -48,8 +48,10 @@ async function load(){
     const [market]=await Promise.all([get(state.server+"-"+state.faction),loadItemNames()]);
     if(seq!==state.seq)return;
     state.market=market;
-    market.named_items=market.rows.filter(r=>resolvedItemName(r.id,r.name)).length;
-    $("statListings").textContent=fmt(market.listings);$("statItems").textContent=fmt(market.items);$("statNames").textContent=fmt(market.named_items)+" / "+fmt(market.items);$("statTime").textContent=dt(market.source_at);
+    const itemNames=market.rows.map(r=>resolvedItemName(r.id,r.name));
+    market.named_items=itemNames.filter(Boolean).length;
+    const koreanNames=itemNames.filter(value=>value&&/[가-힣]/.test(value)).length;
+    $("statListings").textContent=fmt(market.listings);$("statItems").textContent=fmt(market.items);$("statNames").textContent=fmt(koreanNames)+" / "+fmt(market.items);$("statTime").textContent=dt(market.source_at);
     $("status").textContent=(Date.now()-new Date(market.source_at)>3*3600000?"원본 갱신 지연 · ":"공식 데이터 · ")+dt(market.source_at);
     syncOptions();render();
     if(state.tab==="compare")await loadComparison(seq);
