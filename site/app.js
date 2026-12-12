@@ -12,9 +12,22 @@ const fmt=v=>v==null?"—":nf.format(v);
 const money=v=>v==null?"—":(v/10000).toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:4})+" G";
 const dt=v=>v?dateFmt.format(new Date(v)):"—";
 function catName(r){return r.class_id==null?"미분류":categories[r.class_id]||r.category||"기타";}
-function name(r){return r.name||"아이템 #"+r.id;}
+let koreanItemNames={},englishItemNames={},itemNamesRequest;
+function resolvedItemName(id,primary,secondary){
+  const names=[primary,secondary].filter(value=>typeof value==="string"&&value.trim()&&!/^(?:아이템|item)\s*#\s*\d+$/i.test(value.trim()));
+  return names.find(value=>/[가-힣]/.test(value))||koreanItemNames[id]||names[0]||englishItemNames[id];
+}
+function itemLabel(id,primary,secondary){return resolvedItemName(id,primary,secondary)||"아이템 #"+id;}
+function name(r){return itemLabel(r.id,r.name);}
 function showMessage(s){$("results").replaceChildren(el("div",s,"empty"));}
-async function get(key){const r=await fetch("data/"+key+".json?refresh="+Math.floor(Date.now()/60000),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);return r.json();}
+async function get(key,options){const r=await fetch("data/"+key+".json?refresh="+Math.floor(Date.now()/60000),{cache:"no-store",...options});if(!r.ok)throw Error("HTTP "+r.status);return r.json();}
+function loadItemNames(){
+  return itemNamesRequest??=get("item-names-ko",{signal:AbortSignal.timeout?.(5000)}).then(data=>{
+    if(data.locale!=="ko_KR")return;
+    koreanItemNames=data.names||{};
+    englishItemNames=data.english_names||{};
+  }).catch(()=>{itemNamesRequest=null;});
+}
 function syncOptions(){
   const old=$("category").value;const rows=state.market?.rows||[];
   const keys=[...new Set(rows.map(r=>r.class_id==null?"unknown":String(r.class_id)))].sort((a,b)=>a.localeCompare(b,"ko",{numeric:true}));
@@ -32,9 +45,10 @@ async function load(){
   const seq=++state.seq;state.market=null;state.other=null;$("status").textContent="데이터 연결 중";showMessage("경매장 데이터를 불러오는 중입니다.");
   for(const id of ["statListings","statItems","statNames","statTime"])$(id).textContent="—";
   try{
-    const market=await get(state.server+"-"+state.faction);
+    const [market]=await Promise.all([get(state.server+"-"+state.faction),loadItemNames()]);
     if(seq!==state.seq)return;
     state.market=market;
+    market.named_items=market.rows.filter(r=>resolvedItemName(r.id,r.name)).length;
     $("statListings").textContent=fmt(market.listings);$("statItems").textContent=fmt(market.items);$("statNames").textContent=fmt(market.named_items)+" / "+fmt(market.items);$("statTime").textContent=dt(market.source_at);
     $("status").textContent=(Date.now()-new Date(market.source_at)>3*3600000?"원본 갱신 지연 · ":"공식 데이터 · ")+dt(market.source_at);
     syncOptions();render();
@@ -71,7 +85,7 @@ function render(){
     const union=new Map();for(const f of Object.keys(names))for(const r of state.other[f].rows){if(!union.has(r.id)||f===state.faction)union.set(r.id,r);}
     rows=[...union.values()];
   }
-  rows=rows.filter(r=>(!$("knownOnly").checked||Boolean(r.name))&&(!q||name(r).toLowerCase().includes(q)||String(r.id).includes(q))&&(cat==="all"||String(r.class_id??"unknown")===cat)&&(sub==="all"||r.subclass===sub)&&(min===0||(r.price!=null&&r.price>=min))&&r.qty<=max);
+  rows=rows.filter(r=>(!$("knownOnly").checked||resolvedItemName(r.id,r.name))&&(!q||name(r).toLowerCase().includes(q)||r.name?.toLowerCase().includes(q)||String(r.id).includes(q))&&(cat==="all"||String(r.class_id??"unknown")===cat)&&(sub==="all"||r.subclass===sub)&&(min===0||(r.price!=null&&r.price>=min))&&r.qty<=max);
   if(state.tab==="rare")rows=rows.filter(r=>r.class_id===7&&r.price>=10000&&r.qty<=100);
   if(state.tab==="rise")rows=rows.filter(r=>r.change24!=null);
   const sort=$("sort").value;

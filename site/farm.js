@@ -109,7 +109,7 @@ window.renderFarm=function(container,market,el,recommend=false,dungeonView=false
     const credit=el("a",everloot.credit);credit.href="https://everloot.app";
     detail.append(el("p","루팅 창 기준 · 솔플/파티 미구분 · 수익 계산 미반영","sub"),credit);
     for(const [id,drops,opened,reporters] of records){
-      const name=priceMap.get(id)?.name||vendorItems[String(id)]?.name||"아이템 #"+id;
+      const name=itemLabel(id,priceMap.get(id)?.name,vendorItems[String(id)]?.name);
       const notice=lootNotice(id,drops/opened,opened,drops);
       if(notice){
         detail.append(el("div",name+" · "+notice,"sub"));
@@ -178,7 +178,7 @@ window.renderFarm=function(container,market,el,recommend=false,dungeonView=false
       function add(bucket,kind,classic=false){for(const [id,ch,qty,drops] of bucket.items){
         const p=priceMap.get(id),v=vendorItems[String(id)];
         const notice=lootNotice(id,ch,classic?minLootSample:bucket.opened,classic?minMarketDrops:drops);
-        const name=p?.name||v?.name||"아이템 #"+id;
+        const name=itemLabel(id,p?.name,v?.name);
         if(notice){
           lootPlan.push({id,name,notice,expected:null,included:false});
           continue;
