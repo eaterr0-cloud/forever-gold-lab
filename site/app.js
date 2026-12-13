@@ -19,6 +19,47 @@ function resolvedItemName(id,primary,secondary){
 }
 function itemLabel(id,primary,secondary){return resolvedItemName(id,primary,secondary)||"아이템 #"+id;}
 function name(r){return itemLabel(r.id,r.name);}
+function searchKey(value){return String(value??"").normalize("NFKC").toLowerCase().replace(/\s+/g,"");}
+function matchesItem(r,q){
+  return [name(r),r.name,englishItemNames[r.id],r.id].some(value=>searchKey(value).includes(q));
+}
+let marketSearchCache=new Map(),searchVersion=0;
+async function showOtherMarkets(q,version){
+  const keys=["pvp","normal"].flatMap(server=>Object.keys(names).map(faction=>[server,faction]))
+    .filter(([server,faction])=>server!==state.server||faction!==state.faction);
+  showMessage("선택한 경매장에 일치하는 매물이 없어 다른 경매장을 확인 중입니다.");
+  const snapshots=await Promise.allSettled(keys.map(([server,faction])=>{
+    const key=server+"-"+faction;
+    if(!marketSearchCache.has(key)){
+      const cache=marketSearchCache;
+      cache.set(key,get(key).catch(error=>{cache.delete(key);throw error;}));
+    }
+    return marketSearchCache.get(key);
+  }));
+  if(version!==searchVersion)return;
+  const matches=[];
+  snapshots.forEach((result,index)=>{
+    if(result.status!=="fulfilled")return;
+    const [server,faction]=keys[index];
+    for(const r of result.value.rows){
+      if((!$("knownOnly").checked||resolvedItemName(r.id,r.name))&&matchesItem(r,q))matches.push({r,market:(server==="pvp"?"PvP":"일반")+" "+names[faction]});
+    }
+  });
+  const incomplete=snapshots.some(result=>result.status==="rejected");
+  if(!matches.length){
+    const known=Object.entries({...englishItemNames,...koreanItemNames}).find(([id,label])=>searchKey(label)===q||id===q);
+    showMessage((known?known[1]+" (#"+known[0]+") · ":"")+"조회한 경매장에 일치하는 매물이 없습니다."+(incomplete?" 일부 경매장은 조회하지 못했습니다.":""));
+    return;
+  }
+  const pages=Math.ceil(matches.length/pageSize);
+  state.page=Math.min(state.page,pages);
+  $("pageInfo").textContent="다른 경매장 "+matches.length+"건 · "+state.page+" / "+pages;
+  $("prev").disabled=state.page<=1;$("next").disabled=state.page>=pages;$("pager").hidden=pages===1;
+  table(["아이템","매물이 있는 경매장","개당 최저 즉시구매가","등록 수량"],matches.slice((state.page-1)*pageSize,state.page*pageSize),({r,market})=>[
+    itemCell(r),el("td",market),el("td",r.price==null?"즉시구매가 없음":money(r.price)),el("td",fmt(r.qty))
+  ]);
+  $("results").prepend(el("p","선택한 경매장에는 매물이 없습니다. 다른 경매장의 검색 결과입니다."+(incomplete?" 일부 경매장은 조회하지 못했습니다.":""),"sub"));
+}
 function showMessage(s){$("results").replaceChildren(el("div",s,"empty"));}
 async function get(key,options){const r=await fetch("data/"+key+".json?refresh="+Math.floor(Date.now()/60000),{cache:"no-store",...options});if(!r.ok)throw Error("HTTP "+r.status);return r.json();}
 function loadItemNames(){
@@ -42,6 +83,7 @@ function syncSub(){
   $("subcategory").value=subs.includes(old)?old:"all";
 }
 async function load(){
+  searchVersion++;marketSearchCache=new Map();
   const seq=++state.seq;state.market=null;state.other=null;$("status").textContent="데이터 연결 중";showMessage("경매장 데이터를 불러오는 중입니다.");
   for(const id of ["statListings","statItems","statNames","statTime"])$(id).textContent="—";
   try{
@@ -72,13 +114,14 @@ function table(headers,rows,draw){
 function itemCell(r){const td=el("td",undefined,"item");const a=el("a",name(r));a.href="https://www.wowhead.com/forever/item="+encodeURIComponent(r.id);a.target="_blank";a.rel="noopener noreferrer";a.style.color="inherit";td.append(a,el("span",catName(r)+(r.subclass?" · "+r.subclass:"")+" · #"+r.id,"sub"));return td;}
 function changeCell(v){const td=el("td");td.append(pct(v));return td;}
 function render(){
+  const version=++searchVersion;
   $("sectionTitle").textContent=tabs[state.tab][0];$("sectionDesc").textContent=tabs[state.tab][1];
   const isFarm=state.tab==="farm"||state.tab==="recommend"||state.tab==="dungeon";$("marketControls").hidden=isFarm;$("knownOnly").parentElement.parentElement.hidden=isFarm;$("pager").hidden=true;
   if(isFarm){window.renderFarm($("results"),state.market,el,state.tab==="recommend",state.tab==="dungeon");return;}
   if(!state.market)return;
   $("catalogHint").textContent="이름 확인 "+fmt(state.market.named_items)+" / "+fmt(state.market.items)+"종 · 미확인 아이템은 ID로 표시됩니다.";
   if(state.tab==="compare"&&!state.other){showMessage("진영별 가격을 불러오는 중입니다.");return;}
-  const q=$("search").value.trim().toLowerCase(),cat=$("category").value,sub=$("subcategory").value;
+  const q=searchKey($("search").value),cat=$("category").value,sub=$("subcategory").value;
   const min=Number($("minPrice").value||0)*10000,max=$("maxQty").value===""?Infinity:Number($("maxQty").value);
   let rows=state.market.rows;
   let maps;
@@ -87,7 +130,7 @@ function render(){
     const union=new Map();for(const f of Object.keys(names))for(const r of state.other[f].rows){if(!union.has(r.id)||f===state.faction)union.set(r.id,r);}
     rows=[...union.values()];
   }
-  rows=rows.filter(r=>(!$("knownOnly").checked||resolvedItemName(r.id,r.name))&&(!q||name(r).toLowerCase().includes(q)||r.name?.toLowerCase().includes(q)||String(r.id).includes(q))&&(cat==="all"||String(r.class_id??"unknown")===cat)&&(sub==="all"||r.subclass===sub)&&(min===0||(r.price!=null&&r.price>=min))&&r.qty<=max);
+  rows=rows.filter(r=>(!$("knownOnly").checked||resolvedItemName(r.id,r.name))&&(!q||matchesItem(r,q))&&(cat==="all"||String(r.class_id??"unknown")===cat)&&(sub==="all"||r.subclass===sub)&&(min===0||(r.price!=null&&r.price>=min))&&r.qty<=max);
   if(state.tab==="rare")rows=rows.filter(r=>r.class_id===7&&r.price>=10000&&r.qty<=100);
   if(state.tab==="rise")rows=rows.filter(r=>r.change24!=null);
   const sort=$("sort").value;
@@ -95,6 +138,7 @@ function render(){
   rows=[...rows].sort(cmp);
   const pages=Math.max(1,Math.ceil(rows.length/pageSize));state.page=Math.min(state.page,pages);
   $("pageInfo").textContent=fmt(rows.length)+"종 · "+state.page+" / "+pages;$("prev").disabled=state.page<=1;$("next").disabled=state.page>=pages;
+  if(!rows.length&&state.tab==="market"&&q&&cat==="all"&&sub==="all"&&min===0&&max===Infinity){showOtherMarkets(q,version);return;}
   if(!rows.length){showMessage(state.tab==="rise"?"24시간 기준 데이터가 아직 없거나 검색 결과가 없습니다.":"조건에 맞는 아이템이 없습니다.");return;}
   const page=rows.slice((state.page-1)*pageSize,state.page*pageSize);$("pager").hidden=false;
   if(state.tab==="compare")table(["아이템","얼라이언스","호드","고블린","가격 차이"],page,r=>{
